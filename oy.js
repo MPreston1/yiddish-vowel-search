@@ -49,7 +49,7 @@
     // ---- where the data comes from
     // The three tabs as CSV text, from one source only (never a mix): the approved copies if all three are there and
     // look right (a missing file, an error page or the wrong columns all count as "not there"), otherwise the live
-    // Google Sheet, as before. (sw.js already fetches same-origin files network-first, so the copies are always current.)
+    // Google Sheet, as before. (sw.js uses files from the worker's cached set, refreshed on each app open.)
     async function fetchTabs() {
         try {
             const csv = await Promise.all(APPROVED.map(n => fetchSheet(`${DATA_DIR}/${n}`, FETCH_TIMEOUT)));

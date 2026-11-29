@@ -7,10 +7,10 @@
 // been loaded once; no version numbers to bump.
 // Requests to other sites are never touched.
 const CACHE = 'yiddish-vowel';
-const SHELL = ['./', 'index.html', 'style.css', 'shared.js', 'rules.js',
+const SHELL = ['./', 'style.css', 'shared.js', 'rules.js',
     'length.js', 'oy.js', 'rulefinder.js', 'manifest.webmanifest', 'icon-192.png',
-    'icon-512.png', 'jszip.min.js', 'data/guide.pptx', 'data/oy.csv', 'data/oy-rules.csv',
-    'data/oy-minimal-pairs.csv', 'data/rules.csv', 'data/database.csv'];
+    'icon-512.png', 'favicon.png', 'jszip.min.js', 'data/guide.pptx', 'data/oy.csv',
+    'data/oy-rules.csv', 'data/oy-minimal-pairs.csv', 'data/rules.csv', 'data/database.csv'];
 
 let refreshing = null;
 function refreshShell() {
@@ -33,7 +33,9 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(
+          keys.filter(k => k.startsWith('yiddish-vowel') && k !== CACHE)
+            .map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -50,7 +52,9 @@ self.addEventListener('fetch', e => {
   // Serve from the cached set (the page is always the cached './'); fall back to
   // the network only if nothing is cached yet.
   e.respondWith(
-    caches.match(isPage ? './' : req).then(hit => hit || fetch(req))
+    caches.open(CACHE)
+      .then(c => c.match(isPage ? './' : req))
+      .then(hit => hit || fetch(req))
   );
 
   // Opening the app triggers a background check for a newer set.
