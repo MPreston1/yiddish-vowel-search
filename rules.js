@@ -58,7 +58,7 @@ const Rules = (function () {
         const t = parseCSV(text);
         return {
             head: [1, 2, 3].map(i => ((t[0] || [])[i] || '').trim()),
-            rules: t.slice(1).filter(r => (r[1] || '').trim()).map(r => ({
+            rules: t.slice(1).filter(r => (r[1] || '').trim() && !/^skip\b/i.test(r[1].trim())).map(r => ({
                 b: r[1].trim(),
                 c: (r[2] || '').trim(),
                 d: (r[3] || '').trim()
