@@ -211,7 +211,7 @@ const YK_MAP = {
 
 const YT = (() => {
     let on = false, lastTilde = false;
-    const pairs = [];
+    const pairs = [], listeners = [];
     try {
         const v = localStorage.getItem('yiddishTyping');
         on = v !== null ? v === '1' : (localStorage.getItem('lokshnYiddishTyping') === '1' || localStorage.getItem('oyYiddishTyping') === '1')
@@ -225,6 +225,7 @@ const YT = (() => {
             b.setAttribute('aria-pressed', on);
             inp.classList.toggle('yid-on', on)
         }
+        for (const f of listeners.slice()) f(on)
     }
 
     function set(v) {
@@ -250,33 +251,36 @@ const YT = (() => {
         }
     }
 
+    // The keydown handler: ~ toggles Yiddish typing (~~ types a literal ~); with it on, keys type the Yiddish letters.
+    function key(e) {
+        if (e.isComposing || e.ctrlKey || e.metaKey) return;
+        if (e.key === '~') {
+            e.preventDefault();
+            if (e.repeat) return;
+            if (lastTilde) {
+                lastTilde = false;
+                set(!on);
+                insert(e.target, '~')
+            } else {
+                lastTilde = true;
+                set(!on)
+            }
+            return
+        }
+        if (['Shift', 'Alt', 'Control', 'Meta', 'CapsLock'].includes(e.key)) return;
+        lastTilde = false;
+        if (!on || e.getModifierState('CapsLock')) return;
+        const m = YK_MAP[e.code];
+        if (!m) return;
+        const out = e.altKey ? (e.shiftKey ? m[3] : m[2]) : (e.shiftKey ? m[1] : m[0]);
+        if (!out) return;
+        e.preventDefault();
+        insert(e.target, out)
+    }
+
     function attach(inp, btn) {
         pairs.push([inp, btn]);
-        inp.addEventListener('keydown', e => {
-            if (e.isComposing || e.ctrlKey || e.metaKey) return;
-            if (e.key === '~') {
-                e.preventDefault();
-                if (e.repeat) return;
-                if (lastTilde) {
-                    lastTilde = false;
-                    set(!on);
-                    insert(e.target, '~')
-                } else {
-                    lastTilde = true;
-                    set(!on)
-                }
-                return
-            }
-            if (['Shift', 'Alt', 'Control', 'Meta', 'CapsLock'].includes(e.key)) return;
-            lastTilde = false;
-            if (!on || e.getModifierState('CapsLock')) return;
-            const m = YK_MAP[e.code];
-            if (!m) return;
-            const out = e.altKey ? (e.shiftKey ? m[3] : m[2]) : (e.shiftKey ? m[1] : m[0]);
-            if (!out) return;
-            e.preventDefault();
-            insert(e.target, out)
-        });
+        inp.addEventListener('keydown', key);
         btn.addEventListener('mousedown', e => e.preventDefault());
         btn.addEventListener('click', () => {
             set(!on);
@@ -285,7 +289,223 @@ const YT = (() => {
         paint()
     }
 
-    return {attach}
+    // Calls f(on) whenever Yiddish typing is switched on or off; returns a function that stops the calls.
+    function onChange(f) {
+        listeners.push(f);
+        return () => {
+            const i = listeners.indexOf(f);
+            if (i >= 0) listeners.splice(i, 1)
+        }
+    }
+
+    return {attach, key, onChange, set, get: () => on}
+})();
+
+// ---- The one search box shared by both tools. It lives in index.html (#qrow) and moves into whichever tool is showing. ----
+const QBar = (() => {
+    const row = document.getElementById('qrow'), input = document.getElementById('q'), hidden = {};
+    YT.attach(input, document.getElementById('yid-toggle'));
+
+    // Moves the box into the tool for mode m ('l' or 'o').
+    function place(m) {
+        const slot = document.getElementById(m + '-qslot');
+        if (slot && row.parentNode !== slot) slot.append(row);
+        row.hidden = !!hidden[m]
+    }
+
+    // A tool hides the box on its tabs that have no search (for example the tables).
+    function hide(m, h) {
+        hidden[m] = h;
+        if (document.documentElement.dataset.mode === m) row.hidden = h
+    }
+
+    return {row, input, place, hide}
+})();
+
+// ---- Keyboard layout viewer: a picture of the Yiddish Klal layout drawn straight from YK_MAP, so it cannot drift out of sync with what the keys type.
+// Shift and Alt/Option can be toggled on the screen (or held on a real keyboard while it is open); tapping a key types its letter into the search box.
+const Kbd = (() => {
+    const ROWS = [
+        ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal'],
+        ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP', 'BracketLeft', 'BracketRight', 'Backslash'],
+        ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Quote'],
+        ['KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyM']
+    ];
+    const INDENT = ['0', '3%', '6%', '10%'];
+    // Standard US layout for the non-letter keys: [plain, shift].
+    const PUNCT = {
+        Minus: ['-', '_'], Equal: ['=', '+'], BracketLeft: ['[', '{'], BracketRight: [']', '}'],
+        Backslash: ['\\', '|'], Semicolon: [';', ':'], Quote: ["'", '"']
+    };
+    const SHIFT_DIGITS = ')!@#$%^&*(';
+    let shift = false, alt = false;
+
+    const latinLabel = code => code.startsWith('Key') ? code.slice(3) : code.startsWith('Digit') ? code.slice(5) : (PUNCT[code] || [''])[0];
+
+    // What a key types with the current Shift/Alt: {text, yid}. With Yiddish typing off it is the standard English layout;
+    // with it on, keys with no Yiddish entry type plain Latin, exactly as YT.key lets them through.
+    function output(code) {
+        if (YT.get()) {
+            const m = YK_MAP[code], out = m && m[(alt ? 2 : 0) + (shift ? 1 : 0)];
+            if (out) return {text: out, yid: true};
+            if (alt) return {text: '', yid: false}
+        }
+        if (code.startsWith('Key')) {
+            const c = code.slice(3);
+            return {text: shift ? c : c.toLowerCase(), yid: false}
+        }
+        if (code.startsWith('Digit')) {
+            const d = Number(code.slice(5));
+            return {text: shift ? SHIFT_DIGITS[d] : String(d), yid: false}
+        }
+        const p = PUNCT[code];
+        return {text: p ? p[shift ? 1 : 0] : '', yid: false}
+    }
+
+    // Opens the viewer. Its own text box mirrors `target` (the search box), so typing works while the pop-up covers the real one.
+    function open(target) {
+        const {el} = Shared, fine = matchMedia('(pointer:fine)').matches;
+        shift = alt = false;
+        const box = Shared.modal(document.body, 'Yiddish keyboard layout'), title = box.querySelector('h3');
+        box.classList.add('kb-panel');
+
+        const intro = el('p', 'kb-note');
+        intro.innerHTML = 'Turn Yiddish typing on with the <b>A / א</b> button next to the search box, or by typing <b>~</b> (type <b>~~</b> for a literal ~). Caps Lock types plain Latin. With Yiddish typing on, each key shows the Yiddish letter it types (the small letter is the key itself); with it off, you see the standard English keyboard.';
+
+        const btn = (cls, txt) => {
+            const b = el('button', cls, txt);
+            b.type = 'button';
+            return b
+        };
+        const mods = el('div', 'kb-mods'), shiftB = btn('kb-mod', 'Shift'), altB = btn('kb-mod', 'Alt / Option'), yidB = btn('kb-mod kb-yid');
+        mods.append(shiftB, altB, yidB);
+
+        const rows = el('div', 'kb-rows');
+        ROWS.forEach((codes, i) => {
+            const row = el('div', 'kb-row');
+            row.style.paddingLeft = INDENT[i];
+            for (const code of codes) {
+                const k = btn('kb-key'), latin = el('span', 'kb-latin', latinLabel(code)), glyph = el('span', 'kb-glyph');
+                k.dataset.code = code;
+                k.append(latin, glyph);
+                row.append(k)
+            }
+            rows.append(row)
+        });
+
+        const note = el('p', 'kb-note', 'Type with your keyboard or tap the keys. This box is the same as the search box.');
+        const prev = el('div', 'kb-preview-row'), kbIn = el('input'), bsB = btn('kb-small', '⌫'), doneB = btn('kb-small', 'Done');
+        kbIn.type = 'text';
+        kbIn.dir = 'auto';
+        kbIn.lang = 'yi';
+        kbIn.placeholder = 'Search a Yiddish word…';
+        kbIn.autocapitalize = 'off';
+        kbIn.spellcheck = false;
+        kbIn.setAttribute('autocorrect', 'off');
+        kbIn.setAttribute('aria-label', 'Search text');
+        bsB.setAttribute('aria-label', 'Backspace');
+        kbIn.value = target.value;
+        prev.append(kbIn, bsB, doneB);
+        box.append(intro, mods, rows, note, prev);
+
+        function render() {
+            if (!box.isConnected) {
+                off();
+                document.removeEventListener('keydown', onMod);
+                document.removeEventListener('keyup', onMod);
+                return
+            }
+            const on = YT.get();
+            shiftB.setAttribute('aria-pressed', String(shift));
+            altB.setAttribute('aria-pressed', String(alt && on));
+            altB.disabled = !on;
+            yidB.textContent = 'Yiddish typing: ' + (on ? 'on' : 'off');
+            yidB.setAttribute('aria-pressed', String(on));
+            rows.classList.toggle('latin', !on);
+            title.textContent = (on ? 'Yiddish' : 'English') + ' keyboard layout';
+            for (const k of rows.querySelectorAll('.kb-key')) {
+                const o = output(k.dataset.code), g = k.querySelector('.kb-glyph');
+                g.textContent = o.text;
+                g.dir = on ? 'rtl' : 'ltr';
+                g.lang = on ? 'yi' : 'en';
+                k.classList.toggle('dim', on && !o.yid);
+                k.classList.toggle('empty', !o.text);
+                k.dataset.out = o.text
+            }
+        }
+
+        // holding Shift / Alt on a real keyboard switches the picture to match
+        function onMod(e) {
+            if (!box.isConnected) return render();
+            if (e.key === 'Shift' || e.key === 'Alt') {
+                shift = e.shiftKey;
+                alt = e.altKey;
+                render()
+            }
+        }
+
+        const off = YT.onChange(render);
+        document.addEventListener('keydown', onMod);
+        document.addEventListener('keyup', onMod);
+
+        const range = () => {
+            const a = kbIn.selectionStart == null ? kbIn.value.length : kbIn.selectionStart;
+            return [a, kbIn.selectionEnd == null ? a : kbIn.selectionEnd]
+        };
+        const changed = () => {
+            kbIn.dispatchEvent(new Event('input', {bubbles: true}));
+            if (fine) kbIn.focus()
+        };
+        const done = () => {
+            box.close();
+            if (fine) target.focus()
+        };
+
+        kbIn.addEventListener('input', () => {   // feeds the real search box
+            target.value = kbIn.value;
+            target.dispatchEvent(new Event('input', {bubbles: true}))
+        });
+        kbIn.addEventListener('keydown', YT.key);   // the same Yiddish typing as the search box
+        kbIn.addEventListener('keydown', e => {
+            if (e.key === 'Enter') done()
+        });
+        rows.addEventListener('click', e => {
+            const k = e.target.closest('.kb-key');
+            if (!k || !k.dataset.out) return;
+            const [a, b] = range();
+            kbIn.setRangeText(k.dataset.out, a, b, 'end');
+            changed()
+        });
+        bsB.addEventListener('click', () => {
+            const [a, b] = range();
+            if (a !== b) kbIn.setRangeText('', a, b, 'end');
+            else if (a > 0) kbIn.setRangeText('', a - 1, a, 'end');
+            changed()
+        });
+        doneB.addEventListener('click', done);
+        shiftB.addEventListener('click', () => {
+            shift = !shift;
+            render()
+        });
+        altB.addEventListener('click', () => {
+            alt = !alt;
+            render()
+        });
+        yidB.addEventListener('click', () => {
+            YT.set(!YT.get());
+            if (fine) kbIn.focus()
+        });
+
+        render();
+        // On a computer, start typing straight away; on a phone, don't pop up the system keyboard.
+        if (fine) {
+            kbIn.focus();
+            kbIn.setSelectionRange(kbIn.value.length, kbIn.value.length)
+        }
+    }
+
+    document.getElementById('kb-open').addEventListener('click', () => open(QBar.input));
+    return {open}
 })();
 
 // ---- mode switch: Vowel length / Oy vowel ----
@@ -301,16 +521,15 @@ const YT = (() => {
     function setMode(m, fromHash) {
         H.dataset.mode = m;
         paint(m);
+        QBar.place(m);
         try {
             localStorage.setItem('vowelMode', m)
         } catch (e) {
         }
         if (!fromHash) history.replaceState(null, '', '#' + NAMES[m]);
         window.scrollTo(0, 0);
-        if (matchMedia('(pointer:fine)').matches) {
-            const q = document.getElementById(m + '-q');
-            if (q) q.focus()
-        }
+        document.dispatchEvent(new CustomEvent('modeshown', {detail: m}));   // each tool shows results for what is in the shared search box
+        if (matchMedia('(pointer:fine)').matches) QBar.input.focus()
     }
 
     document.getElementById('modebar').addEventListener('click', e => {
@@ -322,6 +541,7 @@ const YT = (() => {
         if (m && m !== H.dataset.mode) setMode(m, true)
     });
     paint(H.dataset.mode);
+    QBar.place(H.dataset.mode);
 })();
 
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {

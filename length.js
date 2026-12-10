@@ -8,6 +8,8 @@
 
 
     const {el, norm, addKeys, modal, saveJSON, rankMatches, showMore} = Shared, build = Rules.buildRows;   // Database parsing lives in rules.js
+    // The search box is shared with the other tool (it moves into whichever tool is showing).
+    const Q = QBar.input, active = () => document.documentElement.dataset.mode === 'l';
 
     // After data finishes loading: redraw whatever is on screen without throwing the user out of the rule finder.
     function refresh() {
@@ -87,7 +89,7 @@
 
     function search() {
         wzOn = false;
-        const raw = $('q').value.trim(), latin = /[a-z]/i.test(raw), q = latin ? norm(raw) : searchKey(raw);
+        const raw = Q.value.trim(), latin = /[a-z]/i.test(raw), q = latin ? norm(raw) : searchKey(raw);
         if (!q) {
             matches = [];
             $('results').innerHTML = rows.length ? '<p class="msg">Type a Yiddish word to search. Partial matches are included.</p>' : '';
@@ -340,12 +342,12 @@
         if (slideErr) {
             for (const P of [T, N]) P.append(el('p', 'msg', `Showing saved copy (${slideErr}).`))
         }
-        if (wzOn || $('q').value.trim()) refresh()
+        if (wzOn || Q.value.trim()) refresh()
     }
 
     function view(v) {
         for (const b of $('tabs').querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === v);
-        $('qrow').hidden = v !== 'search';
+        QBar.hide('l', v !== 'search');
         $('helpbtn').hidden = v !== 'search';
         $('results').hidden = v !== 'search';
         $('more').hidden = v !== 'search' || shown >= matches.length;
@@ -404,7 +406,7 @@
             }
         } catch (e) {
         }
-        if (wzOn || $('q').value.trim()) refresh();
+        if (wzOn || Q.value.trim()) refresh();
     }
 
     const setText = Rules.setText;
@@ -469,7 +471,7 @@
         box.append(el('p', 'wq', 'Type a word in the search box first.'));
         box.append(el('p', 'wmut', 'The rule finder works on a word. Type a Yiddish word above, then click “No match in the database?” again.'));
         R.append(box);
-        $('q').focus()
+        Q.focus()
     }
 
     function wizGo(next) {
@@ -899,7 +901,6 @@
         })
     }
 
-    YT.attach($('q'), $('yid-toggle'));
 
 // ---- Export / import of the saved data ----
     async function exportData() {
@@ -960,10 +961,16 @@
         if (f) importData(f)
     });
 
-    $('q').addEventListener('input', search);
+    Q.addEventListener('input', () => {
+        if (active()) search()
+    });
+    // Coming back from the other tool: show results for whatever is in the box now (keep the rule finder open if the word is unchanged).
+    document.addEventListener('modeshown', e => {
+        if (e.detail === 'l' && (!wzOn || wz.word !== Q.value.trim())) search()
+    });
     $('helpbtn').addEventListener('click', () => {
         view('search');
-        const w = $('q').value.trim();
+        const w = Q.value.trim();
         if (w) startWizard(w); else needWord()
     });
     $('more').addEventListener('click', more);

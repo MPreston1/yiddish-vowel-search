@@ -228,6 +228,40 @@ html[data-mode=l] #mode-l, html[data-mode=o] #mode-o {
     border-color: var(--acc)
 }
 
+/* ---- keyboard layout viewer ---- */
+.kb-panel { max-width: 580px; }
+.kb-note { font-size: 13px; color: var(--mut); margin: 6px 0; }
+.kb-mods { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
+.kb-mods .kb-yid { margin-left: auto; }
+.kb-mod, .kb-small {
+    border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; font-size: 13px;
+    background: var(--card); color: var(--ink);
+}
+.kb-mod[aria-pressed="true"] { background: var(--acc); border-color: var(--acc); color: var(--card); }
+.kb-mod:disabled { opacity: .4; cursor: default; }
+.kb-rows { display: flex; flex-direction: column; gap: 4px; }
+.kb-row { display: flex; gap: 4px; }
+.kb-key {
+    position: relative; flex: 1 1 0; min-width: 0; height: 46px; padding: 0;
+    border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink);
+}
+.kb-key:active { background: var(--nabg); }
+.kb-key .kb-glyph { font-size: 20px; line-height: 1; unicode-bidi: isolate; }
+.kb-key .kb-latin { position: absolute; top: 2px; left: 4px; font-size: 9px; line-height: 1; direction: ltr; color: var(--mut); }
+.kb-key.dim .kb-glyph { opacity: .35; }
+.kb-key.empty { opacity: .35; cursor: default; }
+.kb-rows.latin .kb-latin { display: none; }
+.kb-preview-row { display: flex; gap: 8px; align-items: stretch; margin: 10px 0 0; }
+.kb-preview-row input {
+    flex: 1; min-width: 0; border: 2px solid var(--line); border-radius: 10px; padding: 8px 10px;
+    font-size: 18px; background: var(--card); color: var(--ink);
+}
+@media (max-width: 420px) {
+    .kb-key { height: 40px; }
+    .kb-key .kb-glyph { font-size: 17px; }
+    .kb-rows, .kb-row { gap: 3px; }
+}
+
 .status {
     display: flex;
     justify-content: space-between;

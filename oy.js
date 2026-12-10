@@ -8,6 +8,8 @@
     const root = document.getElementById('app-o'), $ = id => document.getElementById('o-' + id);
 
     const {el, norm, addKeys, fetchSheet, modal, saveJSON, rankMatches, showMore} = Shared;
+    // The search box is shared with the other tool (it moves into whichever tool is showing).
+    const Q = QBar.input, active = () => document.documentElement.dataset.mode === 'o';
     const {get: idbGet, set: idbSet} = kv('oy-lookup');
 
 // ---- parsing
@@ -132,7 +134,7 @@
 
     // ---- search
     function search() {
-        const raw = $('q').value.trim(), q = norm(raw), R = $('results');
+        const raw = Q.value.trim(), q = norm(raw), R = $('results');
         if (!q) {
             matches = [];
             R.innerHTML = words.length ? '<p class="msg">Type a Yiddish word to search. Partial matches are included. English glosses work too.</p>' : '';
@@ -285,7 +287,7 @@
                         c.type = 'button';
                         c.lang = 'yi';
                         c.onclick = () => {
-                            $('q').value = w.word;
+                            Q.value = w.word;
                             setView('search');
                             search();
                             scrollTo(0, 0)
@@ -337,13 +339,17 @@
     }
 
     $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => setView(b.dataset.v));
-    $('q').addEventListener('input', () => {
+    Q.addEventListener('input', () => {
+        if (!active()) return;
         setView('search');
         search()
     });
+    // Coming back from the other tool: show results for whatever is in the box now.
+    document.addEventListener('modeshown', e => {
+        if (e.detail === 'o') search()
+    });
     $('more').onclick = more;
     $('refresh').onclick = () => load(true);
-    YT.attach($('q'), $('yid-toggle'));
 
 
     // ---- export / import
