@@ -68,7 +68,19 @@
     const gk = c => (c || '').trim().replace(/^G(?=\d)/i, '').toLowerCase();
     const ruleFor = code => gk(code) ? rules.find(r => gk(r.code) === gk(code)) : null;
 
-    function parseDial(t) {
+    // A dialect value such as "as Group 1" is replaced by what that group's rule says for the same dialect.
+    const REF = /\b(?:the\s+)?(?:same\s+)?as\s+(?:in\s+)?groups?\s+G?(\d+[a-z]*)/i;
+
+    function resolveRef(v, k, depth) {
+        depth = depth || 0;
+        if (!v || depth > 5) return v;
+        const m = REF.exec(v);
+        if (!m) return v;
+        const r = ruleFor(m[1]), d = r && parseDial(r.pron, depth + 1), t = d && d[k];
+        return t ? v.slice(0, m.index) + t + v.slice(m.index + m[0].length) : v
+    }
+
+    function parseDial(t, depth) {
         const re = /\b(Klal|NEY|CY|SEY|SY)\s*:/g;
         let m;
         const pos = [];
@@ -82,6 +94,7 @@
                 o.SEY = o.SEY || v
             } else o[p[0]] = v
         });
+        for (const k of Object.keys(o)) o[k] = resolveRef(o[k], k, depth);
         return o
     }
 
@@ -178,7 +191,7 @@
         const dl = el('dl');
         let any = false;
         for (const [k, label] of DIALS) {
-            const k2 = k.toLowerCase(), mine = own[k2] || '', d = der && der[k] || '', v = mine || d;
+            const k2 = k.toLowerCase(), mine = resolveRef(own[k2] || '', k), d = der && der[k] || '', v = mine || d;
             dl.append(el('dt', null, label));
             const dd = el('dd', mine ? null : v ? 'der' : 'empty', v || '—');
             dd.dir = 'auto';
