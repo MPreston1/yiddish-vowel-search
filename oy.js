@@ -95,6 +95,8 @@
             } else o[p[0]] = v
         });
         for (const k of Object.keys(o)) o[k] = resolveRef(o[k], k, depth);
+        // "see other groups" in CY or SEY means the same pronunciation as Klal (as in Groups 2r-ev and 2r-part).
+        if (o.Klal) for (const k of ['CY', 'SEY']) if (o[k]) o[k] = o[k].replace(/\bsee other groups?\b/i, o.Klal);
         return o
     }
 
