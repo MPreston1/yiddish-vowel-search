@@ -149,11 +149,12 @@
         row('Follows rule?', null, fb);
         row('Notes', r.notes);
         c.append(dl);
-        c.append(dictBlock(r.word));
+        if (YDD_ENABLED) c.append(dictBlock(r.word));
         return c
     }
 
 // ---- Yiddish Dialect Dictionary: Central and Hasidic sections, fetched on demand ----
+    const YDD_ENABLED = false;   // set to true to show the "Check Yiddish Dialect Dictionary" button on result cards
     const YDD = 'https://yiddish-dialect-dictionary.github.io/Yiddish-Dialect-Dictionary/';
     const YDD_WANT = {CENTRAL: 'Central', HASIDIC: 'Hasidic'};
     const yddCache = new Map();   // word -> {url, sections} | null (not found)
