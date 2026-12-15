@@ -149,7 +149,163 @@
         row('Follows rule?', null, fb);
         row('Notes', r.notes);
         c.append(dl);
+        c.append(dictBlock(r.word));
         return c
+    }
+
+// ---- Yiddish Dialect Dictionary: Central and Hasidic sections, fetched on demand ----
+    const YDD = 'https://yiddish-dialect-dictionary.github.io/Yiddish-Dialect-Dictionary/';
+    const YDD_WANT = {CENTRAL: 'Central', HASIDIC: 'Hasidic'};
+    const yddCache = new Map();   // word -> {url, sections} | null (not found)
+
+    (function () {
+        const st = document.createElement('style');
+        st.textContent = `
+.ydd{margin-top:12px;padding-top:10px;border-top:1px solid rgba(128,128,128,.35)}
+.ydd-btn{font:inherit;cursor:pointer}
+.ydd-msg{margin:8px 0 0;opacity:.75;font-size:.92em}
+.ydd-body{margin-top:8px}
+.ydd details{border:1px solid rgba(128,128,128,.35);border-radius:8px;margin:6px 0;padding:0 10px}
+.ydd summary{cursor:pointer;padding:8px 0;font-weight:600}
+.ydd details.ydd-empty summary{cursor:default;opacity:.55;font-weight:400;list-style:none}
+.ydd details.ydd-empty summary::-webkit-details-marker{display:none}
+.ydd .ydd-sub{margin:10px 0 2px;font-weight:600;opacity:.8}
+.ydd .ydd-p{margin:4px 0;white-space:pre-line}
+.ydd .ydd-in{padding:0 0 8px}
+.ydd .ydd-src{display:inline-block;margin-top:6px;font-size:.9em}`;
+        document.head.appendChild(st)
+    })();
+
+    // Spellings to try as the entry's address: as stored, decomposed, with the ligatures spelled out, and with them joined.
+    function yddCandidates(word) {
+        const w = (word || '').replace(/\(.*?\)/g, '').trim();
+        const out = [w, w.normalize('NFD'), w.replace(/\u05F0/g, 'וו').replace(/\u05F1/g, 'וי').replace(/\u05F2/g, 'יי'),
+            w.replace(/וו/g, '\u05F0').replace(/וי/g, '\u05F1').replace(/יי/g, '\u05F2')];
+        return [...new Set(out.filter(Boolean))]
+    }
+
+    // Walk the page in document order and flatten it into headings and text blocks (nothing from the page is inserted as HTML).
+    function yddTokens(node, out) {
+        if (node.nodeType === 3) {
+            const t = node.textContent.replace(/\s+/g, ' ').trim();
+            if (t) out.push({t: 'p', s: t});
+            return
+        }
+        if (node.nodeType !== 1) return;
+        const tag = node.tagName.toLowerCase();
+        if (/^(script|style|nav|header|footer|noscript)$/.test(tag)) return;
+        if (/^h[1-6]$/.test(tag)) {
+            out.push({t: tag, s: node.textContent.replace(/\s+/g, ' ').trim()});
+            return
+        }
+        if (node.querySelector('h1,h2,h3,h4,h5,h6,p,div,li,section,article,blockquote,table,tr')) {
+            for (const ch of node.childNodes) yddTokens(ch, out);
+            return
+        }
+        const clone = node.cloneNode(true);
+        clone.querySelectorAll('br').forEach(b => b.replaceWith('\n'));
+        const s = clone.textContent.replace(/[ \t\r\f]+/g, ' ').replace(/ ?\n ?/g, '\n').trim();
+        if (s) out.push({t: 'p', s})
+    }
+
+    function yddParse(html) {
+        const doc = new DOMParser().parseFromString(html, 'text/html'), toks = [];
+        yddTokens(doc.body, toks);
+        if (!toks.some(t => t.t === 'h2')) return null;
+        const secs = {};
+        let cur = null;
+        for (const t of toks) {
+            if (t.t === 'h2') {
+                const k = t.s.toUpperCase();
+                cur = YDD_WANT[k] ? (secs[k] = secs[k] || []) : null;
+                continue
+            }
+            if (!cur || /^Yiddish Dialect Dictionary\s*·/.test(t.s)) continue;
+            cur.push(t)
+        }
+        return Object.keys(YDD_WANT).map(k => ({name: YDD_WANT[k], items: secs[k] || []}))
+    }
+
+    async function yddLookup(word) {
+        if (yddCache.has(word)) return yddCache.get(word);
+        for (const cand of yddCandidates(word)) {
+            const url = `${YDD}entry/${encodeURIComponent(cand)}/`;
+            let res;
+            try {
+                res = await fetch(url)
+            } catch (e) {
+                throw new Error('offline')
+            }
+            if (!res.ok) continue;
+            const secs = yddParse(await res.text());
+            if (secs) {
+                const hit = {url, sections: secs};
+                yddCache.set(word, hit);
+                return hit
+            }
+        }
+        yddCache.set(word, null);
+        return null
+    }
+
+    function yddRender(box, hit) {
+        box.innerHTML = '';
+        for (const sec of hit.sections) {
+            const d = el('details'), sm = el('summary', null, sec.items.length ? sec.name : `${sec.name} — no entries`);
+            d.append(sm);
+            if (!sec.items.length) {
+                d.className = 'ydd-empty';
+                sm.addEventListener('click', e => e.preventDefault())
+            } else {
+                const inner = el('div', 'ydd-in');
+                for (const it of sec.items) {
+                    const n = el('div', it.t === 'p' ? 'ydd-p' : 'ydd-sub', it.s);
+                    n.dir = 'auto';
+                    n.lang = 'yi';
+                    inner.append(n)
+                }
+                d.append(inner)
+            }
+            box.append(d)
+        }
+        const a = el('a', 'ydd-src', 'Open this entry on the Yiddish Dialect Dictionary ↗');
+        a.href = hit.url;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        box.append(a)
+    }
+
+    function dictBlock(word) {
+        const wrap = el('div', 'ydd'), btn = el('button', 'ydd-btn', 'Check Yiddish Dialect Dictionary'), body = el('div', 'ydd-body');
+        btn.type = 'button';
+        wrap.append(btn, body);
+        let done = false;
+        btn.onclick = async () => {
+            if (done) {
+                body.hidden = !body.hidden;
+                btn.textContent = body.hidden ? 'Show Yiddish Dialect Dictionary results' : 'Hide Yiddish Dialect Dictionary results';
+                return
+            }
+            btn.disabled = true;
+            body.innerHTML = '';
+            body.append(el('p', 'ydd-msg', 'Checking the dictionary…'));
+            try {
+                const hit = await yddLookup(word);
+                if (hit) {
+                    yddRender(body, hit);
+                    done = true;
+                    btn.textContent = 'Hide Yiddish Dialect Dictionary results'
+                } else {
+                    body.innerHTML = '';
+                    body.append(el('p', 'ydd-msg', 'No entry for this word in the Yiddish Dialect Dictionary.'))
+                }
+            } catch (e) {
+                body.innerHTML = '';
+                body.append(el('p', 'ydd-msg', 'Could not reach the Yiddish Dialect Dictionary. Check your connection and try again.'))
+            }
+            btn.disabled = false
+        };
+        return wrap
     }
 
 
