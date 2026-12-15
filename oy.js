@@ -9,7 +9,7 @@
 
     const {el, norm, addKeys, fetchSheet, modal, saveJSON, rankMatches, showMore} = Shared;
     // The search box is shared with the other tool (it moves into whichever tool is showing).
-    const Q = QBar.input, active = () => document.documentElement.dataset.mode === 'o';
+    const Q = QBar.input, active = () => Route.get() === 'o';
     const {get: idbGet, set: idbSet} = kv('oy-lookup');
 
 // ---- parsing
@@ -175,7 +175,12 @@
     function noMatch(raw, q) {
         const R = $('results');
         R.append(el('p', 'msg', 'No matches.'));
-        if (/[a-z]/i.test(raw) || !q.includes('וי') || !ruleFor('2')) return;
+        if (/[a-z]/i.test(raw)) return;
+        if (q.includes('וי') && ruleFor('2')) group2Card(R);
+        R.append(Shared.dictBlock(raw))
+    }
+
+    function group2Card(R) {
         const r = ruleFor('2'), c = el('article', 'card');
         c.append(el('div', 'gt', 'Not in the lists'));
         c.append(el('p', null, 'Group 1 is close to exhaustive and Groups 4 and 5 are small, so a word with וי that is in none of them most likely follows Group 2.'));

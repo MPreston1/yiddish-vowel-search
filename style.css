@@ -1,5 +1,5 @@
 :root {
-    --modeh: 56px;
+    --qh: 76px;
     --bad: #a12a2a
 }
 
@@ -106,54 +106,9 @@ button {
     cursor: pointer
 }
 
-/* ---- mode switch ---- */
+/* ---- the chosen tool (the other one stays hidden) ---- */
 html[data-mode=l] #app-o, html[data-mode=o] #app-l {
     display: none
-}
-
-#modebar {
-    position: sticky;
-    top: env(safe-area-inset-top, 0px);
-    z-index: 4;
-    height: var(--modeh);
-    padding: 8px 16px 6px;
-    background: var(--bg)
-}
-
-#modebar .in {
-    max-width: 680px;
-    margin: 0 auto;
-    height: 100%;
-    display: flex;
-    border: 2px solid var(--acc);
-    border-radius: 12px;
-    overflow: hidden;
-    background: var(--card)
-}
-
-#modebar button {
-    flex: 1;
-    border: 0;
-    background: none;
-    color: var(--acc);
-    font-size: 15px;
-    font-weight: 600;
-    padding: 0 8px
-}
-
-#modebar button + button {
-    border-left: 2px solid var(--acc)
-}
-
-html[data-mode=l] #mode-l, html[data-mode=o] #mode-o {
-    background: var(--acc);
-    color: var(--card)
-}
-
-@media (max-width: 520px) {
-    #modebar {
-        padding: 8px 8px 6px
-    }
 }
 
 /* ---- shared by both apps ---- */
@@ -165,7 +120,7 @@ html[data-mode=l] #mode-l, html[data-mode=o] #mode-o {
 
 .app header {
     position: sticky;
-    top: calc(var(--modeh) + env(safe-area-inset-top, 0px));
+    top: calc(var(--qh) + env(safe-area-inset-top, 0px));
     background: var(--bg);
     padding: 12px 0 10px;
     z-index: 2
@@ -178,7 +133,7 @@ html[data-mode=l] #mode-l, html[data-mode=o] #mode-o {
     color: var(--acc)
 }
 
-.app input {
+.app input, #qwrap input {
     width: 100%;
     font: inherit;
     font-size: 20px;
@@ -189,7 +144,7 @@ html[data-mode=l] #mode-l, html[data-mode=o] #mode-o {
     color: var(--ink)
 }
 
-.app input:focus {
+.app input:focus, #qwrap input:focus {
     outline: none;
     border-color: var(--acc)
 }
@@ -224,8 +179,115 @@ html[data-mode=l] #mode-l, html[data-mode=o] #mode-o {
     color: var(--card)
 }
 
-.app input.yid-on {
+.app input.yid-on, #qwrap input.yid-on {
     border-color: var(--acc)
+}
+
+/* ---- search box and vowel picker (above the tools) ---- */
+#top, #picker, #refs {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 0 16px
+}
+
+.toptitle {
+    font-size: 19px;
+    line-height: 1.3;
+    margin: 0;
+    padding-top: 16px;
+    color: var(--acc)
+}
+
+.toptitle button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0
+}
+
+/* The search box stays at the top of the screen while the results scroll. */
+#qwrap {
+    position: sticky;
+    top: env(safe-area-inset-top, 0px);
+    z-index: 4;
+    height: var(--qh);
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 8px 16px;
+    background: var(--bg)
+}
+
+#qwrap .qrow {
+    height: 100%
+}
+
+.pk-q {
+    margin: 4px 0 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--mut)
+}
+
+.pk-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px
+}
+
+.pk-chip, .pk-ref {
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--acc)
+}
+
+.pk-chip {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 56px;
+    padding: 6px 12px;
+    border-radius: 10px
+}
+
+.pk-chip .pk-ch {
+    font-size: 24px;
+    line-height: 1.25
+}
+
+.pk-chip .pk-h {
+    font-size: 12px;
+    color: var(--mut)
+}
+
+.pk-ref {
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 600
+}
+
+.pk-chip[aria-pressed=true] {
+    background: var(--acc);
+    border-color: var(--acc);
+    color: var(--card)
+}
+
+.pk-chip[aria-pressed=true] .pk-h {
+    color: var(--card)
+}
+
+/* On a tab with no search (tables, footnotes, groups, pairs) the search box and picker are hidden. */
+html[data-ref] .app header {
+    top: env(safe-area-inset-top, 0px)
+}
+
+html[data-ref] #picker {
+    display: none
+}
+
+.nomatch {
+    margin-top: 4px
 }
 
 /* ---- keyboard layout viewer ---- */
