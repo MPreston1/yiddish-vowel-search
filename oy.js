@@ -9,7 +9,7 @@
 
     const {el, norm, addKeys, fetchSheet, modal, saveJSON, rankMatches, showMore} = Shared;
     // The search box is shared with the other tool (it moves into whichever tool is showing).
-    const Q = QBar.input, active = () => Route.get() === 'o';
+    const Q = QBar.input, active = () => !Route.inRef();
     const {get: idbGet, set: idbSet} = kv('oy-lookup');
 
 // ---- parsing
@@ -154,6 +154,7 @@
             matches = [];
             R.innerHTML = words.length ? '<p class="msg">Type a Yiddish word to search. Partial matches are included. English glosses work too.</p>' : '';
             $('more').hidden = true;
+            Route.report('o', null);
             return
         }
         const latin = /[a-z]/i.test(raw);
@@ -161,23 +162,17 @@
         shown = 0;
         R.innerHTML = '';
         if (!matches.length) {
-            noMatch(raw, q);
             $('more').hidden = true;
+            // With no match here or in the length data, a word with וי most likely follows Group 2; the page asks for this card then.
+            Route.report('o', words.length ? 0 : null, !latin && q.includes('וי') && ruleFor('2') ? () => group2Card(R) : null);
             return
         }
-        more()
+        more();
+        Route.report('o', matches.length)
     }
 
     function more() {
         shown = showMore($('results'), $('more'), matches, shown, PAGE, card)
-    }
-
-    function noMatch(raw, q) {
-        const R = $('results');
-        R.append(el('p', 'msg', 'No matches.'));
-        if (/[a-z]/i.test(raw)) return;
-        if (q.includes('וי') && ruleFor('2')) group2Card(R);
-        R.append(Shared.dictBlock(raw))
     }
 
     function group2Card(R) {
@@ -352,6 +347,7 @@
 
     function setView(v) {
         $('tabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+        QBar.hide('o', v !== 'search');
         $('results').hidden = v !== 'search';
         $('more').hidden = v !== 'search' || shown >= matches.length;
         $('groups').hidden = v !== 'groups';
@@ -363,10 +359,6 @@
         if (!active()) return;
         setView('search');
         search()
-    });
-    // Coming back from the other tool: show results for whatever is in the box now.
-    document.addEventListener('modeshown', e => {
-        if (e.detail === 'o') search()
     });
     $('more').onclick = more;
     $('refresh').onclick = () => load(true);
