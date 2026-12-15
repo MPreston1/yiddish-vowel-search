@@ -461,31 +461,12 @@ const YT = (() => {
     return {attach, key, onChange, set, get: () => on}
 })();
 
-// ---- The one search box. It lives in index.html (#qwrap, with the vowel picker under it). ----
+// ---- The one search box. It lives in index.html (#qwrap). ----
 const QBar = (() => {
-    const wrap = document.getElementById('qwrap'), input = document.getElementById('q'), hidden = {};
-    let cur = null;
+    const wrap = document.getElementById('qwrap'), input = document.getElementById('q');
     YT.attach(input, document.getElementById('yid-toggle'));
-
-    function refresh() {
-        const h = !!(cur && hidden[cur]);
-        wrap.hidden = h;
-        document.documentElement.toggleAttribute('data-ref', h)   // style.css hides the vowel picker and moves the sticky header up
-    }
-
-    // Route tells the box which tool is showing (null: none yet).
-    function mode(m) {
-        cur = m;
-        refresh()
-    }
-
-    // A tool hides the box on its tabs that have no search (for example the tables).
-    function hide(m, h) {
-        hidden[m] = h;
-        refresh()
-    }
-
-    return {wrap, input, mode, hide}
+    // A tool calls this when it opens a tab with no search (tables, footnotes, groups, pairs: h = true) or goes back to its search tab.
+    return {wrap, input, hide: (m, h) => Route.refView(m, h)}
 })();
 
 // ---- Keyboard layout viewer: a picture of the Yiddish Klal layout drawn straight from YK_MAP, so it cannot drift out of sync with what the keys type.
@@ -674,101 +655,109 @@ const Kbd = (() => {
     return {open}
 })();
 
-// ---- Routing: type a word, then choose which vowel you need help pronouncing. ױ goes to the ױ data; any other vowel goes to the vowel-length data. ----
-// The choice is never remembered: every new word asks again.
+// ---- One search, two databases. Typing a word searches both the vowel-length data and the ױ data; this page shows whichever has matches. ----
+// Each tool reports its match count here (Route.report). When neither has a match, the page offers the rule finder and the Yiddish Dialect Dictionary.
 const Route = (() => {
     const H = document.documentElement, $ = id => document.getElementById(id), el = Shared.el;
     const COLORS = {l: '#16324f', o: '#4a2a73'};
-    const apps = {l: $('app-l'), o: $('app-o')}, picker = $('picker'), chips = $('picker-chips'), refs = $('refs'), refList = $('refs-list');
-    // id, letter, sound hint, and the tool that answers
-    const VOWELS = [
-        {id: 'qamats', ch: 'אָ', hint: 'o', r: 'l'}, {id: 'patah', ch: 'אַ', hint: 'a', r: 'l'},
-        {id: 'e', ch: 'ע', hint: 'e', r: 'l'}, {id: 'i', ch: 'י', hint: 'i', r: 'l'},
-        {id: 'u', ch: 'ו', hint: 'u', r: 'l'}, {id: 'oy', ch: 'ױ', hint: 'oy', r: 'o'}
-    ];
+    const apps = {l: $('app-l'), o: $('app-o')}, box = $('nomatch'), refs = $('refs'), refList = $('refs-list');
     // Reference pages, reachable before any word is typed: tool, tab, label
     const REFS = [['l', 'tables', 'Vowel length tables'], ['l', 'notes', 'Vowel length footnotes'],
         ['o', 'groups', 'Oy (ױ) dialect groups'], ['o', 'pairs', 'Oy (ױ) minimal pairs']];
-    let route = null;
+    let ref = null;                    // 'l' or 'o' while one of that tool's reference tabs is open
+    const cnt = {l: null, o: null};    // matches found by each tool for the word in the box (null: not known yet)
+    let fb = null, fbDone = false;     // the ױ tool's "not in the lists" card, and whether it has been drawn
+    let forcedL = false, built = '';   // the rule finder was opened; the no-match block currently shown (for this word)
 
-    // Which vowel buttons make sense for this word. null = show them all (not Yiddish, or no vowel letter found).
-    function relevant(word) {
-        const s = word.normalize('NFD');
-        if (/[a-z]/i.test(s) || !/[\u0590-\u05FF]/.test(s)) return null;
-        const ids = new Set(), bareAlef = /א(?![\u0591-\u05C7])/.test(s);
-        if (bareAlef || /א[\u0591-\u05C7]*\u05B8/.test(s)) ids.add('qamats');
-        if (bareAlef || /א[\u0591-\u05C7]*\u05B7/.test(s)) ids.add('patah');
-        if (/ע/.test(s)) ids.add('e');
-        if (/י/.test(s)) ids.add('i');
-        if (/ו/.test(s)) ids.add('u');
-        if (/\u05F1/.test(s) || /ו[\u0591-\u05C7]*י/.test(s)) ids.add('oy');
-        return ids.size ? ids : null
+    function build(q) {
+        box.textContent = '';
+        built = q;
+        box.append(el('p', 'msg', 'No matches in either database.'));
+        if (/[a-z]/i.test(q)) return;   // English: nothing to try
+        const rb = el('button', 'helpbtn', 'No match in the database? Click here to try applying the rules');
+        rb.type = 'button';
+        rb.onclick = () => {
+            forcedL = true;
+            layout();
+            if (Shared.openRules) Shared.openRules();
+            apps.l.scrollIntoView({behavior: 'smooth', block: 'start'})
+        };
+        box.append(rb, Shared.dictBlock(q))
     }
 
-    function showPicker() {
-        const w = QBar.input.value.trim();
-        picker.hidden = !w;
-        refs.hidden = !!w || !!route;
-        if (!w) return;
-        const rel = relevant(w);
-        chips.textContent = '';
-        for (const v of VOWELS) {
-            if (rel && !rel.has(v.id)) continue;
-            const b = el('button', 'pk-chip');
-            b.type = 'button';
-            b.setAttribute('aria-pressed', 'false');
-            const ch = el('span', 'pk-ch', v.ch), h = el('span', 'pk-h', v.hint);
-            ch.lang = 'yi';
-            ch.dir = 'rtl';
-            b.append(ch, h);
-            b.onclick = () => {
-                for (const x of chips.children) x.setAttribute('aria-pressed', String(x === b));
-                setRoute(v.r, 'search')
-            };
-            chips.append(b)
+    function layout() {
+        const q = QBar.input.value.trim();
+        H.dataset.view = ref ? 'ref' : q ? 'search' : 'home';
+        H.dataset.mode = ref || 'l';
+        const t = document.querySelector('meta[name=theme-color]');
+        if (t) t.content = COLORS[H.dataset.mode];
+        QBar.wrap.hidden = !!ref;
+        H.toggleAttribute('data-ref', !!ref);   // style.css moves the sticky header up when the search box is hidden
+        refs.hidden = !!ref || !!q;
+        if (ref || !q) {
+            apps.l.hidden = ref !== 'l';
+            apps.o.hidden = ref !== 'o';
+            box.hidden = true;
+            built = '';
+            return
+        }
+        const found = cnt.l > 0 || cnt.o > 0, none = !found && (cnt.l === 0 || cnt.o === 0);
+        if (none && fb && !fbDone) {
+            fbDone = true;
+            fb()
+        }
+        apps.l.hidden = !(cnt.l > 0 || forcedL);
+        apps.o.hidden = !(cnt.o > 0 || (none && fbDone));
+        if (none) {
+            if (built !== q) build(q);
+            box.hidden = false
+        } else {
+            box.hidden = true;
+            built = ''
         }
     }
 
-    // m: 'l', 'o' or null (no tool yet). view: which tab of the tool to open.
-    function setRoute(m, view) {
-        route = m;
-        apps.l.hidden = m !== 'l';
-        apps.o.hidden = m !== 'o';
-        refs.hidden = !!route || !!QBar.input.value.trim();
-        if (m) {
-            H.dataset.mode = m;
-            const t = document.querySelector('meta[name=theme-color]');
-            if (t) t.content = COLORS[m]
+    // Called by a tool at the end of each search: how many matches it found (null: no word, or its data is not loaded), and an optional fallback card.
+    function report(tool, n, fallback) {
+        cnt[tool] = n;
+        if (tool === 'o') {
+            fb = fallback || null;
+            fbDone = false
         }
-        QBar.mode(m);
-        if (!m) return;
-        document.dispatchEvent(new CustomEvent('modeshown', {detail: m}));   // the tool searches for what is in the box
-        const tab = document.querySelector(`#${m}-tabs button[data-v="${view || 'search'}"]`);
-        if (tab) tab.click()
+        layout()
     }
 
-    // A new word means a new choice.
+    function refView(m, h) {
+        if (h) ref = m; else if (ref === m) ref = null;
+        layout()
+    }
+
+    // A new word starts a new search in both tools (they listen to the same event, after this one).
     QBar.input.addEventListener('input', () => {
-        if (route) setRoute(null);
-        showPicker()
+        cnt.l = cnt.o = null;
+        fb = null;
+        fbDone = false;
+        forcedL = false;
+        layout()
     });
 
     for (const [m, v, label] of REFS) {
         const b = el('button', 'pk-ref', label);
         b.type = 'button';
-        b.onclick = () => setRoute(m, v);
+        b.onclick = () => $(m + '-tabs').querySelector(`button[data-v="${v}"]`).click();
         refList.append(b)
     }
 
     $('home').addEventListener('click', () => {
+        for (const m of ['l', 'o']) $(m + '-tabs').querySelector('button[data-v="search"]').click();   // each tool back on its search tab
+        ref = null;
         QBar.input.value = '';
-        setRoute(null);
-        showPicker();
+        QBar.input.dispatchEvent(new Event('input', {bubbles: true}));
         window.scrollTo(0, 0)
     });
 
-    showPicker();
-    return {get: () => route}
+    layout();
+    return {inRef: () => !!ref, report, refView}
 })();
 
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {

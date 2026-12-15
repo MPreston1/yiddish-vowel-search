@@ -3,7 +3,7 @@
     --bad: #a12a2a
 }
 
-html[data-mode=l] {
+html[data-mode=l], .app-l {
     --bg: #eceff3;
     --card: #fff;
     --ink: #16202b;
@@ -18,7 +18,7 @@ html[data-mode=l] {
     --nabg: #e6e9ed
 }
 
-html[data-mode=o] {
+html[data-mode=o], .app-o {
     --bg: #efecf3;
     --card: #fff;
     --ink: #1c1726;
@@ -38,7 +38,7 @@ html[data-mode=o] {
         --bad: #f09a9a
     }
 
-    html[data-mode=l] {
+    html[data-mode=l], .app-l {
         --bg: #10151b;
         --card: #192029;
         --ink: #e8edf2;
@@ -53,7 +53,7 @@ html[data-mode=o] {
         --nabg: #242d37
     }
 
-    html[data-mode=o] {
+    html[data-mode=o], .app-o {
         --bg: #131018;
         --card: #1d1925;
         --ink: #ece8f2;
@@ -106,13 +106,13 @@ button {
     cursor: pointer
 }
 
-/* ---- the chosen tool (the other one stays hidden) ---- */
-html[data-mode=l] #app-o, html[data-mode=o] #app-l {
-    display: none
+/* ---- shared by both apps ---- */
+.app-l, .app-o {
+    color: var(--ink)
 }
 
-/* ---- shared by both apps ---- */
 .app {
+    scroll-margin-top: calc(var(--qh) + env(safe-area-inset-top, 0px));
     max-width: 680px;
     margin: 0 auto;
     padding: 16px
@@ -183,8 +183,8 @@ html[data-mode=l] #app-o, html[data-mode=o] #app-l {
     border-color: var(--acc)
 }
 
-/* ---- search box and vowel picker (above the tools) ---- */
-#top, #picker, #refs {
+/* ---- search box, no-match block and reference links (above the tools) ---- */
+#top, #nomatch, #refs {
     max-width: 680px;
     margin: 0 auto;
     padding: 0 16px
@@ -235,59 +235,33 @@ html[data-mode=l] #app-o, html[data-mode=o] #app-l {
     gap: 8px
 }
 
-.pk-chip, .pk-ref {
+.pk-ref {
     border: 1px solid var(--line);
     background: var(--card);
-    color: var(--acc)
-}
-
-.pk-chip {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    min-width: 56px;
-    padding: 6px 12px;
-    border-radius: 10px
-}
-
-.pk-chip .pk-ch {
-    font-size: 24px;
-    line-height: 1.25
-}
-
-.pk-chip .pk-h {
-    font-size: 12px;
-    color: var(--mut)
-}
-
-.pk-ref {
+    color: var(--acc);
     padding: 7px 14px;
     border-radius: 999px;
     font-size: 14px;
     font-weight: 600
 }
 
-.pk-chip[aria-pressed=true] {
-    background: var(--acc);
-    border-color: var(--acc);
-    color: var(--card)
+/* One search, two databases: both tools can be on screen, so each shows only its results (no tabs, no sticky header). */
+html[data-view=search] .app .tabs {
+    display: none
 }
 
-.pk-chip[aria-pressed=true] .pk-h {
-    color: var(--card)
+html[data-view=search] .app header {
+    position: static;
+    padding: 4px 0 0
 }
 
-/* On a tab with no search (tables, footnotes, groups, pairs) the search box and picker are hidden. */
+/* On a tab with no search (tables, footnotes, groups, pairs) the search box is hidden. */
 html[data-ref] .app header {
     top: env(safe-area-inset-top, 0px)
 }
 
-html[data-ref] #picker {
-    display: none
-}
-
-.nomatch {
-    margin-top: 4px
+#nomatch {
+    padding-bottom: 8px
 }
 
 /* ---- keyboard layout viewer ---- */

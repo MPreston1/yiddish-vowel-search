@@ -9,7 +9,7 @@
 
     const {el, norm, addKeys, modal, saveJSON, rankMatches, showMore} = Shared, build = Rules.buildRows;   // Database parsing lives in rules.js
     // The search box is shared with the other tool (it moves into whichever tool is showing).
-    const Q = QBar.input, active = () => Route.get() === 'l';
+    const Q = QBar.input, active = () => !Route.inRef();
 
     // After data finishes loading: redraw whatever is on screen without throwing the user out of the rule finder.
     function refresh() {
@@ -94,29 +94,20 @@
             matches = [];
             $('results').innerHTML = rows.length ? '<p class="msg">Type a Yiddish word to search. Partial matches are included.</p>' : '';
             $('more').hidden = true;
+            Route.report('l', null);
             return
         }
         matches = rankMatches(rows, q, r => latin ? r.ng : rowKey(r), latin ? null : findAt);
         shown = 0;
         $('results').innerHTML = '';
         if (!matches.length) {
-            const R = $('results');
-            R.innerHTML = '';
-            R.append(el('p', 'msg', 'No matches.'));
-            if (!latin) R.append(noMatchTools(raw));
+            $('results').innerHTML = '';
             $('more').hidden = true;
+            Route.report('l', rows.length ? 0 : null);   // the page says "no matches" once both databases have reported
             return
         }
         more();
-    }
-
-    // Shown when nothing matched: try the rules, or look the word up in the Yiddish Dialect Dictionary.
-    function noMatchTools(word) {
-        const box = el('div', 'nomatch'), rb = el('button', 'helpbtn', 'No match in the database? Click here to try applying the rules');
-        rb.type = 'button';
-        rb.onclick = openRules;
-        box.append(rb, Shared.dictBlock(word));
-        return box
+        Route.report('l', matches.length)
     }
 
     function openRules() {
@@ -124,6 +115,8 @@
         const w = Q.value.trim();
         if (w) startWizard(w); else needWord()
     }
+
+    Shared.openRules = openRules;   // the "No match in the database?" button lives on the combined page (shared.js)
 
     function more() {
         shown = showMore($('results'), $('more'), matches, shown, PAGE, card)
@@ -977,10 +970,6 @@
 
     Q.addEventListener('input', () => {
         if (active()) search()
-    });
-    // Coming back from the other tool: show results for whatever is in the box now (keep the rule finder open if the word is unchanged).
-    document.addEventListener('modeshown', e => {
-        if (e.detail === 'l' && (!wzOn || wz.word !== Q.value.trim())) search()
     });
     $('more').addEventListener('click', more);
     $('refresh').addEventListener('click', () => {
