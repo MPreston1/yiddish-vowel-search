@@ -3,7 +3,7 @@
     --bad: #a12a2a
 }
 
-html[data-mode=l], .app-l {
+html[data-mode=l], .app-l, .src-l {
     --bg: #eceff3;
     --card: #fff;
     --ink: #16202b;
@@ -18,7 +18,7 @@ html[data-mode=l], .app-l {
     --nabg: #e6e9ed
 }
 
-html[data-mode=o], .app-o {
+html[data-mode=o], .app-o, .src-o {
     --bg: #efecf3;
     --card: #fff;
     --ink: #1c1726;
@@ -38,7 +38,7 @@ html[data-mode=o], .app-o {
         --bad: #f09a9a
     }
 
-    html[data-mode=l], .app-l {
+    html[data-mode=l], .app-l, .src-l {
         --bg: #10151b;
         --card: #192029;
         --ink: #e8edf2;
@@ -53,7 +53,7 @@ html[data-mode=o], .app-o {
         --nabg: #242d37
     }
 
-    html[data-mode=o], .app-o {
+    html[data-mode=o], .app-o, .src-o {
         --bg: #131018;
         --card: #1d1925;
         --ink: #ece8f2;
@@ -118,12 +118,14 @@ button {
     padding: 16px
 }
 
+/* The data counts, sources and reference links live in the listing under the search box (#refs), so each tool's own header (status line and tabs) stays hidden. */
 .app header {
-    position: sticky;
-    top: calc(var(--qh) + env(safe-area-inset-top, 0px));
-    background: var(--bg);
-    padding: 12px 0 10px;
-    z-index: 2
+    display: none
+}
+
+/* A reference page is chosen in the listing; it needs no title of its own. */
+html[data-view=ref] .app h1 {
+    display: none
 }
 
 .app h1 {
@@ -235,6 +237,12 @@ button {
     gap: 8px
 }
 
+.pk-ref[aria-pressed=true] {
+    background: var(--acc);
+    border-color: var(--acc);
+    color: var(--card)
+}
+
 .pk-ref {
     border: 1px solid var(--line);
     background: var(--card);
@@ -245,23 +253,99 @@ button {
     font-weight: 600
 }
 
-/* One search, two databases: both tools can be on screen, so each shows only its results (no tabs, no sticky header). */
-html[data-view=search] .app .tabs {
-    display: none
-}
-
-html[data-view=search] .app header {
-    position: static;
-    padding: 4px 0 0
-}
-
-/* On a tab with no search (tables, footnotes, groups, pairs) the search box is hidden. */
-html[data-ref] .app header {
-    top: env(safe-area-inset-top, 0px)
-}
-
 #nomatch {
     padding-bottom: 8px
+}
+
+#nomatch .nm-h {
+    margin: 12px 0 0;
+    font-size: 16px;
+    line-height: 1.3;
+    color: var(--ink)
+}
+
+/* The Group 2 explanation: a folded section styled like the buttons around it, in the purple palette of the ױ tool. */
+.nm-g2 {
+    margin-top: 8px;
+    padding: 0 12px;
+    border: 1px solid var(--acc);
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--ink)
+}
+
+.nm-g2 summary {
+    padding: 9px 0;
+    cursor: pointer;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--acc)
+}
+
+.nm-g2 .card {
+    margin: 0;
+    padding: 0 0 8px;
+    border: 0;
+    background: none
+}
+
+/* The listing: one card per tool with its data, source and reference pages. */
+#refs summary {
+    cursor: pointer;
+    padding: 4px 0 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--mut)
+}
+
+.src {
+    color: var(--ink)
+}
+
+.src h2 {
+    margin: 0 0 8px;
+    font-size: 16px;
+    line-height: 1.3;
+    color: var(--acc)
+}
+
+.src dl {
+    margin: 0;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 8px 14px
+}
+
+.src dt {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--mut)
+}
+
+.src dd {
+    margin: 0;
+    font-size: 14px
+}
+
+.src .status {
+    margin-top: 0;
+    justify-content: flex-start;
+    gap: 12px
+}
+
+.src a {
+    color: var(--acc)
+}
+
+@media (max-width: 460px) {
+    .src dl {
+        grid-template-columns: 1fr;
+        gap: 2px
+    }
+
+    .src dd {
+        margin-bottom: 8px
+    }
 }
 
 /* ---- keyboard layout viewer ---- */

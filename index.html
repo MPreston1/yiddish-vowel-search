@@ -32,20 +32,63 @@
         </button>
     </div>
 </div>
+<details id="refs" dir="ltr" open>
+    <summary>Data, sources and reference pages</summary>
+    <article class="card src src-l">
+        <h2>Vowel Length Identifier for Yiddish Dialects</h2>
+        <dl>
+            <dt>Data</dt>
+            <dd>
+                <div class="status"><span id="l-count"></span>
+                    <button id="l-refresh" class="refresh" type="button">Refresh data</button>
+                </div>
+            </dd>
+            <dt>Source</dt>
+            <dd>Based on the <a
+                    href="https://docs.google.com/presentation/d/1OzduSlGXEnK3ZCFV1P83UKeNwms5MjKgagxxe6kpKZY/edit?slide=id.h105c52efcca4e630_2_0#slide=id.h105c52efcca4e630_2_0"
+                    target="_blank" rel="noopener">“L.O.K.SH.N Guide to Vowel Length”</a> and the <a
+                    href="https://docs.google.com/spreadsheets/d/1Vip_J4QjpMBorfov15jmbXouSXQMAmMXT0EbYsYfPkc/edit?gid=671156978#gid=671156978"
+                    target="_blank" rel="noopener">“Companion Database for the L.O.K.SH.N Guide to Vowel Length,”</a>
+                both compiled by Arun (Arele) Schaechter Viswanath.
+            </dd>
+            <dt>Reference pages</dt>
+            <dd>
+                <div class="pk-chips" id="refs-l"></div>
+            </dd>
+        </dl>
+    </article>
+    <article class="card src src-o">
+        <h2>Pronunciation of <span class="he" lang="yi">ױ</span> by Yiddish Dialect</h2>
+        <dl>
+            <dt>Data</dt>
+            <dd>
+                <div class="status"><span id="o-count"></span>
+                    <button id="o-refresh" class="refresh" type="button">Refresh data</button>
+                </div>
+            </dd>
+            <dt>Source</dt>
+            <dd>Based on <a
+                    href="https://www.facebook.com/arun.avrum.viswanath/posts/pfbid0uQkRvTzjkXD2cPCEdBobP9nGxVMJNLaASXHVRKxkZYy59v4NMNE6BRaDEBWxb92El"
+                    target="_blank" rel="noopener">“Oy!: a self-directed guide to the <span class="he">וי</span> vowel
+                for dialect-aspirers,”</a> compiled by Arele Schaechter Viswanath.
+            </dd>
+            <dt>Reference pages</dt>
+            <dd>
+                <div class="pk-chips" id="refs-o"></div>
+            </dd>
+        </dl>
+    </article>
+    <p class="credit">The Yiddish typing keyboard is based on the <a href="https://github.com/ibleaman/Yiddish-Klal"
+                                                                    target="_blank" rel="noopener">Yiddish Klal
+        keyboard layout</a> created by Isaac L. Bleaman.</p>
+</details>
 <div id="nomatch" hidden></div>
-<div id="refs" dir="ltr" hidden>
-    <p class="pk-q">Or browse the reference pages:</p>
-    <div class="pk-chips" id="refs-list"></div>
-</div>
 <section class="app app-l" id="app-l" hidden>
     <h1>
         <button type="button" class="rulelink" id="l-vlbtn" title="What is vowel length?">Vowel Length</button>
         Identifier for Yiddish Dialects
     </h1>
     <header>
-        <div class="status"><span id="l-count"></span>
-            <button id="l-refresh" class="refresh" type="button">Refresh data</button>
-        </div>
         <nav class="tabs" id="l-tabs">
             <button type="button" data-v="search" class="on">Search for Length</button>
             <button type="button" data-v="tables">Pronunciation Tables</button>
@@ -60,21 +103,10 @@
         <button type="button" id="l-exp" hidden>Export data</button>
         <button type="button" id="l-imp" hidden>Import data</button>
         <input type="file" id="l-impfile" accept=".json,application/json" hidden></footer>
-    <p class="credit">Based on the <a
-            href="https://docs.google.com/presentation/d/1OzduSlGXEnK3ZCFV1P83UKeNwms5MjKgagxxe6kpKZY/edit?slide=id.h105c52efcca4e630_2_0#slide=id.h105c52efcca4e630_2_0"
-            target="_blank" rel="noopener">“L.O.K.SH.N Guide to Vowel Length”</a> and the <a
-            href="https://docs.google.com/spreadsheets/d/1Vip_J4QjpMBorfov15jmbXouSXQMAmMXT0EbYsYfPkc/edit?gid=671156978#gid=671156978"
-            target="_blank" rel="noopener">“Companion Database for the L.O.K.SH.N Guide to Vowel Length,”</a> both
-        compiled by Arun (Arele) Schaechter Viswanath. The Yiddish typing keyboard is based on the <a
-            href="https://github.com/ibleaman/Yiddish-Klal" target="_blank" rel="noopener">Yiddish Klal keyboard layout</a>
-        created by Isaac L. Bleaman.</p>
 </section>
 <section class="app app-o" id="app-o" hidden>
     <h1>Pronunciation of <span class="he" lang="yi">ױ</span> by Yiddish Dialect</h1>
     <header>
-        <div class="status"><span id="o-count"></span>
-            <button id="o-refresh" class="refresh" type="button">Refresh data</button>
-        </div>
         <nav class="tabs" id="o-tabs">
             <button type="button" data-v="search" class="on">Search</button>
             <button type="button" data-v="groups">Groups</button>
@@ -89,12 +121,6 @@
         <button type="button" id="o-exp" hidden>Export data</button>
         <button type="button" id="o-imp" hidden>Import data</button>
         <input type="file" id="o-impfile" accept=".json,application/json" hidden></footer>
-    <p class="credit">Based on <a
-            href="https://www.facebook.com/arun.avrum.viswanath/posts/pfbid0uQkRvTzjkXD2cPCEdBobP9nGxVMJNLaASXHVRKxkZYy59v4NMNE6BRaDEBWxb92El"
-            target="_blank" rel="noopener">“Oy!: a self-directed guide to the <span class="he">וי</span> vowel for
-        dialect-aspirers,”</a> compiled by Arele Schaechter Viswanath. The Yiddish typing keyboard is based on the <a
-            href="https://github.com/ibleaman/Yiddish-Klal" target="_blank" rel="noopener">Yiddish Klal keyboard layout</a>
-        created by Isaac L. Bleaman.</p>
 </section>
 <script src="jszip.min.js"></script>
 <script src="shared.js"></script>
