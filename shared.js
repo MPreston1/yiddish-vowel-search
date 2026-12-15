@@ -171,6 +171,166 @@ const Shared = (() => {
     return {el, norm, addKeys, rankMatches, showMore, fetchSheet, modal, saveJSON}
 })();
 
+// ---- Yiddish Dialect Dictionary: Central and Hasidic sections, fetched on demand. Shared.dictBlock(word) returns the button and its results area. ----
+Shared.dictBlock = (() => {
+    const {el} = Shared;
+    const YDD = 'https://yiddish-dialect-dictionary.github.io/Yiddish-Dialect-Dictionary/';
+    const YDD_WANT = {CENTRAL: 'Central', HASIDIC: 'Hasidic'};
+    const yddCache = new Map();   // word -> {url, sections} | null (not found)
+
+    (function () {
+        const st = document.createElement('style');
+        st.textContent = `
+.ydd{margin-top:10px}
+.ydd-btn{font:inherit;cursor:pointer}
+.ydd-msg{margin:8px 0 0;opacity:.75;font-size:.92em}
+.ydd-body{margin-top:8px}
+.ydd details{border:1px solid rgba(128,128,128,.35);border-radius:8px;margin:6px 0;padding:0 10px}
+.ydd summary{cursor:pointer;padding:8px 0;font-weight:600}
+.ydd details.ydd-empty summary{cursor:default;opacity:.55;font-weight:400;list-style:none}
+.ydd details.ydd-empty summary::-webkit-details-marker{display:none}
+.ydd .ydd-sub{margin:10px 0 2px;font-weight:600;opacity:.8}
+.ydd .ydd-p{margin:4px 0;white-space:pre-line}
+.ydd .ydd-in{padding:0 0 8px}
+.ydd .ydd-src{display:inline-block;margin-top:6px;font-size:.9em}`;
+        document.head.appendChild(st)
+    })();
+
+    // Spellings to try as the entry's address: as stored, decomposed, with the ligatures spelled out, and with them joined.
+    function yddCandidates(word) {
+        const w = (word || '').replace(/\(.*?\)/g, '').trim();
+        const out = [w, w.normalize('NFD'), w.replace(/\u05F0/g, 'וו').replace(/\u05F1/g, 'וי').replace(/\u05F2/g, 'יי'),
+            w.replace(/וו/g, '\u05F0').replace(/וי/g, '\u05F1').replace(/יי/g, '\u05F2')];
+        return [...new Set(out.filter(Boolean))]
+    }
+
+    // Walk the page in document order and flatten it into headings and text blocks (nothing from the page is inserted as HTML).
+    function yddTokens(node, out) {
+        if (node.nodeType === 3) {
+            const t = node.textContent.replace(/\s+/g, ' ').trim();
+            if (t) out.push({t: 'p', s: t});
+            return
+        }
+        if (node.nodeType !== 1) return;
+        const tag = node.tagName.toLowerCase();
+        if (/^(script|style|nav|header|footer|noscript)$/.test(tag)) return;
+        if (/^h[1-6]$/.test(tag)) {
+            out.push({t: tag, s: node.textContent.replace(/\s+/g, ' ').trim()});
+            return
+        }
+        if (node.querySelector('h1,h2,h3,h4,h5,h6,p,div,li,section,article,blockquote,table,tr')) {
+            for (const ch of node.childNodes) yddTokens(ch, out);
+            return
+        }
+        const clone = node.cloneNode(true);
+        clone.querySelectorAll('br').forEach(b => b.replaceWith('\n'));
+        const s = clone.textContent.replace(/[ \t\r\f]+/g, ' ').replace(/ ?\n ?/g, '\n').trim();
+        if (s) out.push({t: 'p', s})
+    }
+
+    function yddParse(html) {
+        const doc = new DOMParser().parseFromString(html, 'text/html'), toks = [];
+        yddTokens(doc.body, toks);
+        if (!toks.some(t => t.t === 'h2')) return null;
+        const secs = {};
+        let cur = null;
+        for (const t of toks) {
+            if (t.t === 'h2') {
+                const k = t.s.toUpperCase();
+                cur = YDD_WANT[k] ? (secs[k] = secs[k] || []) : null;
+                continue
+            }
+            if (!cur || /^Yiddish Dialect Dictionary\s*·/.test(t.s)) continue;
+            cur.push(t)
+        }
+        return Object.keys(YDD_WANT).map(k => ({name: YDD_WANT[k], items: secs[k] || []}))
+    }
+
+    async function yddLookup(word) {
+        if (yddCache.has(word)) return yddCache.get(word);
+        for (const cand of yddCandidates(word)) {
+            const url = `${YDD}entry/${encodeURIComponent(cand)}/`;
+            let res;
+            try {
+                res = await fetch(url)
+            } catch (e) {
+                throw new Error('offline')
+            }
+            if (!res.ok) continue;
+            const secs = yddParse(await res.text());
+            if (secs) {
+                const hit = {url, sections: secs};
+                yddCache.set(word, hit);
+                return hit
+            }
+        }
+        yddCache.set(word, null);
+        return null
+    }
+
+    function yddRender(box, hit) {
+        box.innerHTML = '';
+        for (const sec of hit.sections) {
+            const d = el('details'), sm = el('summary', null, sec.items.length ? sec.name : `${sec.name} — no entries`);
+            d.append(sm);
+            if (!sec.items.length) {
+                d.className = 'ydd-empty';
+                sm.addEventListener('click', e => e.preventDefault())
+            } else {
+                const inner = el('div', 'ydd-in');
+                for (const it of sec.items) {
+                    const n = el('div', it.t === 'p' ? 'ydd-p' : 'ydd-sub', it.s);
+                    n.dir = 'auto';
+                    n.lang = 'yi';
+                    inner.append(n)
+                }
+                d.append(inner)
+            }
+            box.append(d)
+        }
+        const a = el('a', 'ydd-src', 'Open this entry on the Yiddish Dialect Dictionary ↗');
+        a.href = hit.url;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        box.append(a)
+    }
+
+    function dictBlock(word) {
+        const wrap = el('div', 'ydd'), btn = el('button', 'ydd-btn helpbtn', 'Check Yiddish Dialect Dictionary'), body = el('div', 'ydd-body');
+        btn.type = 'button';
+        wrap.append(btn, body);
+        let done = false;
+        btn.onclick = async () => {
+            if (done) {
+                body.hidden = !body.hidden;
+                btn.textContent = body.hidden ? 'Show Yiddish Dialect Dictionary results' : 'Hide Yiddish Dialect Dictionary results';
+                return
+            }
+            btn.disabled = true;
+            body.innerHTML = '';
+            body.append(el('p', 'ydd-msg', 'Checking the dictionary…'));
+            try {
+                const hit = await yddLookup(word);
+                if (hit) {
+                    yddRender(body, hit);
+                    done = true;
+                    btn.textContent = 'Hide Yiddish Dialect Dictionary results'
+                } else {
+                    body.innerHTML = '';
+                    body.append(el('p', 'ydd-msg', 'No entry for this word in the Yiddish Dialect Dictionary.'))
+                }
+            } catch (e) {
+                body.innerHTML = '';
+                body.append(el('p', 'ydd-msg', 'Could not reach the Yiddish Dialect Dictionary. Check your connection and try again.'))
+            }
+            btn.disabled = false
+        };
+        return wrap
+    }
+
+    return dictBlock
+})();
+
 // ---- Yiddish typing mode (Yiddish Klal layout), shared by both tools: type ~ to toggle, ~~ for a literal ~
 // Maps physical keys (event.code) to [plain, shift, option, shift+option]; other keys type normally.
 const YK_MAP = {
@@ -301,25 +461,31 @@ const YT = (() => {
     return {attach, key, onChange, set, get: () => on}
 })();
 
-// ---- The one search box shared by both tools. It lives in index.html (#qrow) and moves into whichever tool is showing. ----
+// ---- The one search box. It lives in index.html (#qwrap, with the vowel picker under it). ----
 const QBar = (() => {
-    const row = document.getElementById('qrow'), input = document.getElementById('q'), hidden = {};
+    const wrap = document.getElementById('qwrap'), input = document.getElementById('q'), hidden = {};
+    let cur = null;
     YT.attach(input, document.getElementById('yid-toggle'));
 
-    // Moves the box into the tool for mode m ('l' or 'o').
-    function place(m) {
-        const slot = document.getElementById(m + '-qslot');
-        if (slot && row.parentNode !== slot) slot.append(row);
-        row.hidden = !!hidden[m]
+    function refresh() {
+        const h = !!(cur && hidden[cur]);
+        wrap.hidden = h;
+        document.documentElement.toggleAttribute('data-ref', h)   // style.css hides the vowel picker and moves the sticky header up
+    }
+
+    // Route tells the box which tool is showing (null: none yet).
+    function mode(m) {
+        cur = m;
+        refresh()
     }
 
     // A tool hides the box on its tabs that have no search (for example the tables).
     function hide(m, h) {
         hidden[m] = h;
-        if (document.documentElement.dataset.mode === m) row.hidden = h
+        refresh()
     }
 
-    return {row, input, place, hide}
+    return {wrap, input, mode, hide}
 })();
 
 // ---- Keyboard layout viewer: a picture of the Yiddish Klal layout drawn straight from YK_MAP, so it cannot drift out of sync with what the keys type.
@@ -508,40 +674,101 @@ const Kbd = (() => {
     return {open}
 })();
 
-// ---- mode switch: Vowel length / Oy vowel ----
-(function () {
-    const NAMES = {l: 'length', o: 'oy'}, COLORS = {l: '#16324f', o: '#4a2a73'}, H = document.documentElement;
+// ---- Routing: type a word, then choose which vowel you need help pronouncing. ױ goes to the ױ data; any other vowel goes to the vowel-length data. ----
+// The choice is never remembered: every new word asks again.
+const Route = (() => {
+    const H = document.documentElement, $ = id => document.getElementById(id), el = Shared.el;
+    const COLORS = {l: '#16324f', o: '#4a2a73'};
+    const apps = {l: $('app-l'), o: $('app-o')}, picker = $('picker'), chips = $('picker-chips'), refs = $('refs'), refList = $('refs-list');
+    // id, letter, sound hint, and the tool that answers
+    const VOWELS = [
+        {id: 'qamats', ch: 'אָ', hint: 'o', r: 'l'}, {id: 'patah', ch: 'אַ', hint: 'a', r: 'l'},
+        {id: 'e', ch: 'ע', hint: 'e', r: 'l'}, {id: 'i', ch: 'י', hint: 'i', r: 'l'},
+        {id: 'u', ch: 'ו', hint: 'u', r: 'l'}, {id: 'oy', ch: 'ױ', hint: 'oy', r: 'o'}
+    ];
+    // Reference pages, reachable before any word is typed: tool, tab, label
+    const REFS = [['l', 'tables', 'Vowel length tables'], ['l', 'notes', 'Vowel length footnotes'],
+        ['o', 'groups', 'Oy (ױ) dialect groups'], ['o', 'pairs', 'Oy (ױ) minimal pairs']];
+    let route = null;
 
-    function paint(m) {
-        for (const b of document.querySelectorAll('#modebar button')) b.setAttribute('aria-selected', b.dataset.m === m);
-        const t = document.querySelector('meta[name=theme-color]');
-        if (t) t.content = COLORS[m]
+    // Which vowel buttons make sense for this word. null = show them all (not Yiddish, or no vowel letter found).
+    function relevant(word) {
+        const s = word.normalize('NFD');
+        if (/[a-z]/i.test(s) || !/[\u0590-\u05FF]/.test(s)) return null;
+        const ids = new Set(), bareAlef = /א(?![\u0591-\u05C7])/.test(s);
+        if (bareAlef || /א[\u0591-\u05C7]*\u05B8/.test(s)) ids.add('qamats');
+        if (bareAlef || /א[\u0591-\u05C7]*\u05B7/.test(s)) ids.add('patah');
+        if (/ע/.test(s)) ids.add('e');
+        if (/י/.test(s)) ids.add('i');
+        if (/ו/.test(s)) ids.add('u');
+        if (/\u05F1/.test(s) || /ו[\u0591-\u05C7]*י/.test(s)) ids.add('oy');
+        return ids.size ? ids : null
     }
 
-    function setMode(m, fromHash) {
-        H.dataset.mode = m;
-        paint(m);
-        QBar.place(m);
-        try {
-            localStorage.setItem('vowelMode', m)
-        } catch (e) {
+    function showPicker() {
+        const w = QBar.input.value.trim();
+        picker.hidden = !w;
+        refs.hidden = !!w || !!route;
+        if (!w) return;
+        const rel = relevant(w);
+        chips.textContent = '';
+        for (const v of VOWELS) {
+            if (rel && !rel.has(v.id)) continue;
+            const b = el('button', 'pk-chip');
+            b.type = 'button';
+            b.setAttribute('aria-pressed', 'false');
+            const ch = el('span', 'pk-ch', v.ch), h = el('span', 'pk-h', v.hint);
+            ch.lang = 'yi';
+            ch.dir = 'rtl';
+            b.append(ch, h);
+            b.onclick = () => {
+                for (const x of chips.children) x.setAttribute('aria-pressed', String(x === b));
+                setRoute(v.r, 'search')
+            };
+            chips.append(b)
         }
-        if (!fromHash) history.replaceState(null, '', '#' + NAMES[m]);
-        window.scrollTo(0, 0);
-        document.dispatchEvent(new CustomEvent('modeshown', {detail: m}));   // each tool shows results for what is in the shared search box
-        if (matchMedia('(pointer:fine)').matches) QBar.input.focus()
     }
 
-    document.getElementById('modebar').addEventListener('click', e => {
-        const b = e.target.closest('button');
-        if (b && b.dataset.m && b.dataset.m !== H.dataset.mode) setMode(b.dataset.m)
+    // m: 'l', 'o' or null (no tool yet). view: which tab of the tool to open.
+    function setRoute(m, view) {
+        route = m;
+        apps.l.hidden = m !== 'l';
+        apps.o.hidden = m !== 'o';
+        refs.hidden = !!route || !!QBar.input.value.trim();
+        if (m) {
+            H.dataset.mode = m;
+            const t = document.querySelector('meta[name=theme-color]');
+            if (t) t.content = COLORS[m]
+        }
+        QBar.mode(m);
+        if (!m) return;
+        document.dispatchEvent(new CustomEvent('modeshown', {detail: m}));   // the tool searches for what is in the box
+        const tab = document.querySelector(`#${m}-tabs button[data-v="${view || 'search'}"]`);
+        if (tab) tab.click()
+    }
+
+    // A new word means a new choice.
+    QBar.input.addEventListener('input', () => {
+        if (route) setRoute(null);
+        showPicker()
     });
-    addEventListener('hashchange', () => {
-        const h = location.hash.slice(1), m = h === 'oy' ? 'o' : h === 'length' ? 'l' : null;
-        if (m && m !== H.dataset.mode) setMode(m, true)
+
+    for (const [m, v, label] of REFS) {
+        const b = el('button', 'pk-ref', label);
+        b.type = 'button';
+        b.onclick = () => setRoute(m, v);
+        refList.append(b)
+    }
+
+    $('home').addEventListener('click', () => {
+        QBar.input.value = '';
+        setRoute(null);
+        showPicker();
+        window.scrollTo(0, 0)
     });
-    paint(H.dataset.mode);
-    QBar.place(H.dataset.mode);
+
+    showPicker();
+    return {get: () => route}
 })();
 
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {

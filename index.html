@@ -11,53 +11,41 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Yiddish Vowel Search">
     <meta name="theme-color" content="#16324f">
-    <script>
-        // Pick the starting mode before first paint: #length / #oy in the address, else the last one used.
-        (function () {
-            var m = 'l';
-            try {
-                var h = location.hash.slice(1);
-                m = h === 'oy' ? 'o' : h === 'length' ? 'l' : (localStorage.getItem('vowelMode') || 'l')
-            } catch (e) {
-            }
-            m = m === 'o' ? 'o' : 'l';
-            document.documentElement.dataset.mode = m;
-            var t = document.querySelector('meta[name=theme-color]');
-            if (t) t.content = m === 'o' ? '#4a2a73' : '#16324f'
-        })();
-    </script>
+    <script>document.documentElement.dataset.mode = 'l'</script>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="modebar">
-    <div class="in" role="tablist" aria-label="Choose a tool">
-        <button type="button" id="mode-l" data-m="l" role="tab">Vowel Length</button>
-        <button type="button" id="mode-o" data-m="o" role="tab"><span class="he" lang="yi">ױ</span> Vowel Pronunciation
+<div id="top">
+    <h1 class="toptitle">
+        <button type="button" id="home" title="Start over">Yiddish Vowel Search</button>
+    </h1>
+</div>
+<div id="qwrap">
+    <div class="qrow" id="qrow"><input id="q" type="search" dir="auto" lang="yi"
+                                       placeholder="Search a Yiddish word…" autocomplete="off"
+                                       autocapitalize="off" spellcheck="false">
+        <button type="button" id="yid-toggle" class="yid-toggle" title="Toggle Yiddish typing (or type ~)"
+                aria-pressed="false" aria-label="Toggle Yiddish typing">A
+        </button>
+        <button type="button" id="kb-open" class="yid-toggle kb-open" title="View keyboard layout"
+                aria-label="View keyboard layout">⌨
         </button>
     </div>
 </div>
-<section class="app app-l" id="app-l">
+<div id="picker" dir="ltr" hidden>
+    <p class="pk-q" id="picker-q">Which vowel do you need help pronouncing?</p>
+    <div class="pk-chips" id="picker-chips" role="group" aria-labelledby="picker-q"></div>
+</div>
+<div id="refs" dir="ltr" hidden>
+    <p class="pk-q">Or browse the reference pages:</p>
+    <div class="pk-chips" id="refs-list"></div>
+</div>
+<section class="app app-l" id="app-l" hidden>
     <h1>
         <button type="button" class="rulelink" id="l-vlbtn" title="What is vowel length?">Vowel Length</button>
         Identifier for Yiddish Dialects
     </h1>
     <header>
-        <!-- The one search box for both tools. shared.js moves it into whichever tool is showing. -->
-        <div id="l-qslot">
-            <div class="qrow" id="qrow"><input id="q" type="search" dir="auto" lang="yi"
-                                               placeholder="Search a Yiddish word…" autocomplete="off"
-                                               autocapitalize="off" spellcheck="false">
-                <button type="button" id="yid-toggle" class="yid-toggle" title="Toggle Yiddish typing (or type ~)"
-                        aria-pressed="false" aria-label="Toggle Yiddish typing">A
-                </button>
-                <button type="button" id="kb-open" class="yid-toggle kb-open" title="View keyboard layout"
-                        aria-label="View keyboard layout">⌨
-                </button>
-            </div>
-        </div>
-        <button type="button" id="l-helpbtn" class="helpbtn">No match in the database? Click here to try applying the
-            rules
-        </button>
         <div class="status"><span id="l-count"></span>
             <button id="l-refresh" class="refresh" type="button">Refresh data</button>
         </div>
@@ -84,10 +72,9 @@
             href="https://github.com/ibleaman/Yiddish-Klal" target="_blank" rel="noopener">Yiddish Klal keyboard layout</a>
         created by Isaac L. Bleaman.</p>
 </section>
-<section class="app app-o" id="app-o">
+<section class="app app-o" id="app-o" hidden>
     <h1>Pronunciation of <span class="he" lang="yi">ױ</span> by Yiddish Dialect</h1>
     <header>
-        <div id="o-qslot"></div>
         <div class="status"><span id="o-count"></span>
             <button id="o-refresh" class="refresh" type="button">Refresh data</button>
         </div>
