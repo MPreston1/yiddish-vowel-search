@@ -163,8 +163,7 @@
         R.innerHTML = '';
         if (!matches.length) {
             $('more').hidden = true;
-            // With no match here or in the length data, a word with וי most likely follows Group 2; the page asks for this card then.
-            Route.report('o', words.length ? 0 : null, !latin && q.includes('וי') && ruleFor('2') ? () => group2Card(R) : null);
+            Route.report('o', words.length ? 0 : null);
             return
         }
         more();
@@ -360,6 +359,8 @@
         setView('search');
         search()
     });
+    // The "Not in the lists" explanation, for the no-match block on the combined page: returns a function that draws it into a container (null until the rules are loaded).
+    Shared.group2 = () => ruleFor('2') ? host => group2Card(host) : null;
     $('more').onclick = more;
     $('refresh').onclick = () => load(true);
 

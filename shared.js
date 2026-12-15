@@ -181,8 +181,7 @@ Shared.dictBlock = (() => {
     (function () {
         const st = document.createElement('style');
         st.textContent = `
-.ydd{margin-top:10px}
-.ydd-btn{font:inherit;cursor:pointer}
+.ydd{margin-top:0}
 .ydd-msg{margin:8px 0 0;opacity:.75;font-size:.92em}
 .ydd-body{margin-top:8px}
 .ydd details{border:1px solid rgba(128,128,128,.35);border-radius:8px;margin:6px 0;padding:0 10px}
@@ -660,21 +659,28 @@ const Kbd = (() => {
 const Route = (() => {
     const H = document.documentElement, $ = id => document.getElementById(id), el = Shared.el;
     const COLORS = {l: '#16324f', o: '#4a2a73'};
-    const apps = {l: $('app-l'), o: $('app-o')}, box = $('nomatch'), refs = $('refs'), refList = $('refs-list');
+    const apps = {l: $('app-l'), o: $('app-o')}, box = $('nomatch'), about = $('refs');
     // Reference pages, reachable before any word is typed: tool, tab, label
     const REFS = [['l', 'tables', 'Vowel length tables'], ['l', 'notes', 'Vowel length footnotes'],
         ['o', 'groups', 'Oy (ױ) dialect groups'], ['o', 'pairs', 'Oy (ױ) minimal pairs']];
-    let ref = null;                    // 'l' or 'o' while one of that tool's reference tabs is open
+    let ref = null, refTab = '';       // 'l' or 'o' while one of that tool's reference pages is open, and which page
+    const refBtns = [];
+    let lastView = '';                 // the listing of data, sources and reference pages opens on the start page and folds away when you search
     const cnt = {l: null, o: null};    // matches found by each tool for the word in the box (null: not known yet)
-    let fb = null, fbDone = false;     // the ױ tool's "not in the lists" card, and whether it has been drawn
     let forcedL = false, built = '';   // the rule finder was opened; the no-match block currently shown (for this word)
 
+    const nmKey = q => q + '|' + (Shared.group2 && Shared.group2() ? 1 : 0);   // rebuilt when the ױ rules finish loading
+
+    // Nothing matched in either database: the rule finder, the Group 2 explanation, and the Yiddish Dialect Dictionary.
     function build(q) {
         box.textContent = '';
-        built = q;
-        box.append(el('p', 'msg', 'No matches in either database.'));
-        if (/[a-z]/i.test(q)) return;   // English: nothing to try
-        const rb = el('button', 'helpbtn', 'No match in the database? Click here to try applying the rules');
+        built = nmKey(q);
+        if (/[a-z]/i.test(q)) {   // English: nothing to try
+            box.append(el('p', 'msg', 'No matches.'));
+            return
+        }
+        box.append(el('h2', 'nm-h', 'No match in the database?'));
+        const rb = el('button', 'helpbtn', 'Click here to try applying the rules for vowel length');
         rb.type = 'button';
         rb.onclick = () => {
             forcedL = true;
@@ -682,18 +688,29 @@ const Route = (() => {
             if (Shared.openRules) Shared.openRules();
             apps.l.scrollIntoView({behavior: 'smooth', block: 'start'})
         };
-        box.append(rb, Shared.dictBlock(q))
+        box.append(rb);
+        const g2 = Shared.group2 && Shared.group2();
+        if (g2) {
+            const d = el('details', 'nm-g2 src-o'), body = el('div', 'nm-g2-body');
+            d.append(el('summary', null, 'Words with ױ not in the database are likely part of Group 2'), body);
+            g2(body);
+            box.append(d)
+        }
+        box.append(Shared.dictBlock(q))
     }
 
     function layout() {
         const q = QBar.input.value.trim();
-        H.dataset.view = ref ? 'ref' : q ? 'search' : 'home';
+        const view = ref ? 'ref' : q ? 'search' : 'home';
+        H.dataset.view = view;
+        if (view !== lastView) {
+            if (view === 'home') about.open = true; else if (view === 'search') about.open = false;
+            lastView = view
+        }
         H.dataset.mode = ref || 'l';
         const t = document.querySelector('meta[name=theme-color]');
         if (t) t.content = COLORS[H.dataset.mode];
-        QBar.wrap.hidden = !!ref;
-        H.toggleAttribute('data-ref', !!ref);   // style.css moves the sticky header up when the search box is hidden
-        refs.hidden = !!ref || !!q;
+        for (const [b, m, v] of refBtns) b.setAttribute('aria-pressed', String(ref === m && refTab === v));
         if (ref || !q) {
             apps.l.hidden = ref !== 'l';
             apps.o.hidden = ref !== 'o';
@@ -702,14 +719,10 @@ const Route = (() => {
             return
         }
         const found = cnt.l > 0 || cnt.o > 0, none = !found && (cnt.l === 0 || cnt.o === 0);
-        if (none && fb && !fbDone) {
-            fbDone = true;
-            fb()
-        }
         apps.l.hidden = !(cnt.l > 0 || forcedL);
-        apps.o.hidden = !(cnt.o > 0 || (none && fbDone));
+        apps.o.hidden = !(cnt.o > 0);
         if (none) {
-            if (built !== q) build(q);
+            if (built !== nmKey(q)) build(q);
             box.hidden = false
         } else {
             box.hidden = true;
@@ -717,26 +730,25 @@ const Route = (() => {
         }
     }
 
-    // Called by a tool at the end of each search: how many matches it found (null: no word, or its data is not loaded), and an optional fallback card.
-    function report(tool, n, fallback) {
+    // Called by a tool at the end of each search: how many matches it found (null: no word, or its data is not loaded).
+    function report(tool, n) {
         cnt[tool] = n;
-        if (tool === 'o') {
-            fb = fallback || null;
-            fbDone = false
-        }
         layout()
     }
 
+    // A tool calls this (through QBar.hide) when it opens a reference tab (h = true) or goes back to its search tab.
     function refView(m, h) {
         if (h) ref = m; else if (ref === m) ref = null;
+        if (!ref) refTab = '';
         layout()
     }
+
+    const searchTab = m => $(m + '-tabs').querySelector('button[data-v="search"]');
 
     // A new word starts a new search in both tools (they listen to the same event, after this one).
     QBar.input.addEventListener('input', () => {
+        if (ref) searchTab(ref).click();   // typing leaves the reference page
         cnt.l = cnt.o = null;
-        fb = null;
-        fbDone = false;
         forcedL = false;
         layout()
     });
@@ -744,12 +756,23 @@ const Route = (() => {
     for (const [m, v, label] of REFS) {
         const b = el('button', 'pk-ref', label);
         b.type = 'button';
-        b.onclick = () => $(m + '-tabs').querySelector(`button[data-v="${v}"]`).click();
-        refList.append(b)
+        b.setAttribute('aria-pressed', 'false');
+        // Click to open the page under the search box; click again to close it. Only one is open at a time.
+        b.onclick = () => {
+            if (ref === m && refTab === v) {
+                searchTab(m).click();
+                return
+            }
+            searchTab(m === 'l' ? 'o' : 'l').click();   // the other tool goes back to its search tab
+            refTab = v;
+            $(m + '-tabs').querySelector(`button[data-v="${v}"]`).click()
+        };
+        refBtns.push([b, m, v]);
+        $('refs-' + m).append(b)
     }
 
     $('home').addEventListener('click', () => {
-        for (const m of ['l', 'o']) $(m + '-tabs').querySelector('button[data-v="search"]').click();   // each tool back on its search tab
+        for (const m of ['l', 'o']) searchTab(m).click();   // each tool back on its search tab
         ref = null;
         QBar.input.value = '';
         QBar.input.dispatchEvent(new Event('input', {bubbles: true}));
