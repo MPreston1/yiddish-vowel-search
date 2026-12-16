@@ -779,7 +779,7 @@ const Route = (() => {
     const H = document.documentElement, $ = id => document.getElementById(id), el = Shared.el;
     const apps = {l: $('app-l'), o: $('app-o')}, box = $('nomatch'), about = $('refs'), dd = $('ddwrap');
     // Reference pages, reachable before any word is typed: tool, tab, label
-    const REFS = [['l', 'tables', 'Vowel length tables'], ['l', 'notes', 'Vowel length footnotes'],
+    const REFS = [['l', 'tables', 'Vowel length pronunciation tables'], ['l', 'notes', 'Vowel length footnotes'],
         ['o', 'groups', 'Oy (ױ) dialect groups'], ['o', 'pairs', 'Oy (ױ) minimal pairs']];
     let ref = null, refTab = '';       // 'l' or 'o' while one of that tool's reference pages is open, and which page
     const refBtns = [];

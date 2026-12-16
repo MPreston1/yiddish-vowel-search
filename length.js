@@ -128,7 +128,17 @@
         row('Component', r.comp);
         row('Part of speech', r.pos);
         const sn = (r.sounds || []).length ? el('div') : null;
-        if (sn) for (const [h, v] of r.sounds) sn.append(el('div', null, h ? `${h} - ${v}` : v));
+        if (sn) for (const [h, v] of r.sounds) {
+            const d = el('div'), m = LEN_RE.exec(h || '');
+            if (m) {   // "long [i]": tap to see that vowel's row in the pronunciation tables
+                const b = el('button', 'rulelink', h.trim());
+                b.type = 'button';
+                b.title = 'Show how this vowel is pronounced';
+                b.onclick = () => showLenTable(m[1].toLowerCase(), m[2].toLowerCase());
+                d.append(b, ' - ' + v)
+            } else d.textContent = h ? `${h} - ${v}` : v;
+            sn.append(d)
+        }
         row('Length', null, sn);
         const rl = r.rule ? findRule(r.rule) : null, sr = !rl && r.rule ? findSlideRule(r.rule) : null;
         if (rl || sr) {
@@ -160,6 +170,69 @@
             fill(t, slide.intro);
             box.append(t)
         } else box.append(el('p', 'msg', slideErr ? `Could not load the explanation (${slideErr}).` : 'The explanation is not available yet. Check that guide.pptx is loading and has a “What is vowel length?” heading on its first slide.'))
+    }
+
+    // ---- Pop-up for a Length value such as "long [i]": that vowel's row from each pronunciation table ----
+    // Kept: the heading rows, the row whose Transcr. cell is [i], and the Vowel and Transcr. columns plus only the Long (or Short) columns.
+    const LEN_RE = /^\s*(short|long)\s*\[([^\]]+)\]\s*$/i;
+    const cellText = c => c.r.map(x => x.t).join('');
+
+    // Expands row/column spans into a full grid: grid[row][col] is the cell covering that spot.
+    function gridOf(rows) {
+        const g = [];
+        rows.forEach((row, ri) => {
+            g[ri] = g[ri] || [];
+            let ci = 0;
+            for (const c of row) {
+                while (g[ri][ci]) ci++;
+                for (let dr = 0; dr < c.rs; dr++) for (let dc = 0; dc < c.cs; dc++) (g[ri + dr] = g[ri + dr] || [])[ci + dc] = c;
+                ci += c.cs
+            }
+        });
+        return g
+    }
+
+    function lenTable(t, len, vow) {
+        const g = gridOf(t.rows), isLen = c => c && /^(short|long)$/i.test(cellText(c).trim());
+        const hdr = g.findIndex(r => r.some(isLen));
+        if (hdr < 0) return null;
+        const mine = g.findIndex((r, i) => {
+            const m = i > hdr && r[1] && /\[([^\]]+)\]/.exec(cellText(r[1]));
+            return m && m[1].trim().toLowerCase() === vow
+        });
+        if (mine < 0) return null;
+        const cols = g[hdr].map((c, i) => i).filter(i => i < 2 || (isLen(g[hdr][i]) && cellText(g[hdr][i]).trim().toLowerCase() === len));
+        const tb = el('table');
+        for (const ri of [...Array(hdr + 1).keys(), mine]) {
+            const tr = el('tr');
+            for (const ci of cols) {
+                const c = g[ri][ci], cell = el(c && c.h ? 'th' : 'td');
+                if (c) fill(cell, c.r);
+                tr.append(cell)
+            }
+            tb.append(tr)
+        }
+        const box = el('div');
+        if (t.cap && t.cap.length) {
+            const cp = el('p', 'cap');
+            fill(cp, t.cap);
+            box.append(cp)
+        }
+        const w = el('div', 'tw');
+        w.append(tb);
+        box.append(w);
+        return box
+    }
+
+    function showLenTable(len, vow) {
+        const box = modal(root, `Pronunciation of ${len} [${vow}]`);
+        const ts = slide ? slide.tables.map(t => lenTable(t, len, vow)).filter(Boolean) : [];
+        if (!ts.length) {
+            box.append(el('p', 'msg', slide ? `No pronunciation table has a row for [${vow}].` : (slideErr ? `Could not load the tables (${slideErr}).` : 'The tables are still loading. Try again in a moment.')));
+            return
+        }
+        for (const x of ts) box.append(x);
+        box.append(el('p', 'wmut', 'Superscript numbers refer to the footnotes (Footnotes tab).'))
     }
 
     const findSlideRule = txt => Rules.findSlideRule(slide && slide.srules, txt);
