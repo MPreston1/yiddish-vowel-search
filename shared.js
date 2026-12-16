@@ -201,6 +201,7 @@ Shared.dictBlock = (() => {
 .ydd .ydd-src{display:inline-block;margin-top:6px;font-size:.9em}
 .ydd .ydd-ent{margin-top:16px}
 .ydd .ydd-hd{font-weight:700;margin:0 0 2px}
+.ydd .ydd-credit{margin:8px 0 0;font-size:.9em;opacity:.8}
 .ydd .ydd-hw{font-size:1.1em}
 .ydd .ydd-gl{font-weight:400;opacity:.8}`;
         document.head.appendChild(st)
@@ -387,7 +388,13 @@ Shared.dictBlock = (() => {
     function dictBlock(word) {
         const wrap = el('div', 'ydd'), btn = el('button', 'ydd-btn helpbtn', 'Check Yiddish Dialect Dictionary'), body = el('div', 'ydd-body');
         btn.type = 'button';
-        wrap.append(btn, body);
+        // Credit line: sits under the button, and under the data once the data is shown.
+        const credit = el('p', 'ydd-credit', 'The Yiddish Dialect Dictionary was created and is maintained by Leyzer Burko. '), site = el('a', null, 'Visit its website ↗');
+        site.href = YDD;
+        site.target = '_blank';
+        site.rel = 'noopener';
+        credit.append(site);
+        wrap.append(btn, body, credit);
         let done = false;
         btn.onclick = async () => {
             if (done) {
