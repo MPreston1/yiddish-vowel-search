@@ -87,6 +87,13 @@ const Shared = (() => {
     // Opens an empty pop-up with a title and close button (X, Escape, or a tap outside) inside host; returns its box.
     function modal(host, title) {
         const ov = el('div', 'ov'), box = el('div', 'modal'), h = el('h3');
+        // A tool's section is hidden while it has nothing to show, and a pop-up inside it would be hidden too,
+        // so pop-ups go on the page itself, with the tool's colors carried over.
+        const tool = host.closest && host.closest('#app-l, #app-o');
+        if (tool) {
+            ov.classList.add(tool.id === 'app-l' ? 'src-l' : 'src-o');
+            host = document.body
+        }
         h.dir = 'auto';
         h.textContent = title;
         const x = el('button', 'x', '×');
@@ -175,7 +182,7 @@ const Shared = (() => {
 Shared.dictBlock = (() => {
     const {el} = Shared;
     const YDD = 'https://yiddish-dialect-dictionary.github.io/Yiddish-Dialect-Dictionary/';
-    const YDD_WANT = {CENTRAL: 'Central', HASIDIC: 'Hasidic'};
+    const YDD_WANT = {CENTRAL: 'Central', HASIDIC: 'Hasidic', SOUTHEASTERN: 'Southeastern'};
     const yddCache = new Map();   // word -> {url, sections} | null (not found)
 
     (function () {
@@ -277,9 +284,10 @@ Shared.dictBlock = (() => {
                 sm.addEventListener('click', e => e.preventDefault())
             } else {
                 const inner = el('div', 'ydd-in');
+                inner.dir = 'rtl';   // the entries are Yiddish: right-to-left and right-aligned (the section names above stay left-to-right)
                 for (const it of sec.items) {
                     const n = el('div', it.t === 'p' ? 'ydd-p' : 'ydd-sub', it.s);
-                    n.dir = 'auto';
+                    n.dir = 'rtl';
                     n.lang = 'yi';
                     inner.append(n)
                 }
@@ -302,7 +310,7 @@ Shared.dictBlock = (() => {
         btn.onclick = async () => {
             if (done) {
                 body.hidden = !body.hidden;
-                btn.textContent = body.hidden ? 'Show Yiddish Dialect Dictionary results' : 'Hide Yiddish Dialect Dictionary results';
+                btn.textContent = body.hidden ? 'Show Yiddish Dialect Dictionary data' : 'Hide Yiddish Dialect Dictionary data';
                 return
             }
             btn.disabled = true;
@@ -313,7 +321,7 @@ Shared.dictBlock = (() => {
                 if (hit) {
                     yddRender(body, hit);
                     done = true;
-                    btn.textContent = 'Hide Yiddish Dialect Dictionary results'
+                    btn.textContent = 'Hide Yiddish Dialect Dictionary data'
                 } else {
                     body.innerHTML = '';
                     body.append(el('p', 'ydd-msg', 'No entry for this word in the Yiddish Dialect Dictionary.'))
@@ -658,8 +666,7 @@ const Kbd = (() => {
 // Each tool reports its match count here (Route.report). When neither has a match, the page offers the rule finder and the Yiddish Dialect Dictionary.
 const Route = (() => {
     const H = document.documentElement, $ = id => document.getElementById(id), el = Shared.el;
-    const COLORS = {l: '#16324f', o: '#4a2a73'};
-    const apps = {l: $('app-l'), o: $('app-o')}, box = $('nomatch'), about = $('refs');
+    const apps = {l: $('app-l'), o: $('app-o')}, box = $('nomatch'), about = $('refs'), dd = $('ddwrap');
     // Reference pages, reachable before any word is typed: tool, tab, label
     const REFS = [['l', 'tables', 'Vowel length tables'], ['l', 'notes', 'Vowel length footnotes'],
         ['o', 'groups', 'Oy (ױ) dialect groups'], ['o', 'pairs', 'Oy (ױ) minimal pairs']];
@@ -667,11 +674,12 @@ const Route = (() => {
     const refBtns = [];
     let lastView = '';                 // the listing of data, sources and reference pages opens on the start page and folds away when you search
     const cnt = {l: null, o: null};    // matches found by each tool for the word in the box (null: not known yet)
+    let ddBuilt = '';                  // the word the dictionary button at the bottom was made for
     let forcedL = false, built = '';   // the rule finder was opened; the no-match block currently shown (for this word)
 
     const nmKey = q => q + '|' + (Shared.group2 && Shared.group2() ? 1 : 0);   // rebuilt when the ױ rules finish loading
 
-    // Nothing matched in either database: the rule finder, the Group 2 explanation, and the Yiddish Dialect Dictionary.
+    // Nothing matched in either database: the rule finder and the Group 2 explanation (the dictionary button follows below, as it does after any results).
     function build(q) {
         box.textContent = '';
         built = nmKey(q);
@@ -696,7 +704,6 @@ const Route = (() => {
             g2(body);
             box.append(d)
         }
-        box.append(Shared.dictBlock(q))
     }
 
     function layout() {
@@ -707,10 +714,17 @@ const Route = (() => {
             if (view === 'home') about.open = true; else if (view === 'search') about.open = false;
             lastView = view
         }
-        H.dataset.mode = ref || 'l';
-        const t = document.querySelector('meta[name=theme-color]');
-        if (t) t.content = COLORS[H.dataset.mode];
         for (const [b, m, v] of refBtns) b.setAttribute('aria-pressed', String(ref === m && refTab === v));
+        // The Yiddish Dialect Dictionary button closes every set of search results, whether or not anything matched.
+        const dict = !ref && !!q && !/[a-z]/i.test(q);
+        dd.hidden = !dict;
+        if (dict) {
+            if (ddBuilt !== q) {
+                dd.textContent = '';
+                dd.append(Shared.dictBlock(q));
+                ddBuilt = q
+            }
+        } else ddBuilt = '';
         if (ref || !q) {
             apps.l.hidden = ref !== 'l';
             apps.o.hidden = ref !== 'o';

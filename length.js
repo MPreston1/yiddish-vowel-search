@@ -977,7 +977,7 @@
         loadRules();
         loadSlide()
     });
-    $('vlbtn').onclick = showIntro;
+    document.querySelectorAll('.vlintro').forEach(b => b.onclick = showIntro);   // the heading above the results and the one in the listing
     load(false);
     loadSlide();
     loadRules();

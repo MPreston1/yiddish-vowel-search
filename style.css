@@ -1,9 +1,8 @@
+/* The page (background, title, search box, buttons) always uses the neutral palette below. Only the cards that belong to a tool
+   get a tinted palette of their own: blue for vowel length (.app-l, .src-l) and purple for the ױ vowel (.app-o, .src-o). */
 :root {
     --qh: 76px;
-    --bad: #a12a2a
-}
-
-html[data-mode=l], .app-l, .src-l {
+    --bad: #a12a2a;
     --bg: #eceff3;
     --card: #fff;
     --ink: #16202b;
@@ -18,27 +17,31 @@ html[data-mode=l], .app-l, .src-l {
     --nabg: #e6e9ed
 }
 
-html[data-mode=o], .app-o, .src-o {
-    --bg: #efecf3;
-    --card: #fff;
+.app-l, .src-l {
+    --bg: #dce9f6;
+    --card: #e9f2fb;
+    --ink: #12202e;
+    --mut: #50657a;
+    --line: #b9d0e6;
+    --acc: #16324f;
+    --na: #4d6177;
+    --nabg: #d3e2f1
+}
+
+.app-o, .src-o {
+    --bg: #e6dcf2;
+    --card: #f0e9f8;
     --ink: #1c1726;
     --mut: #675f75;
-    --line: #dad4e3;
+    --line: #cdbfe0;
     --acc: #4a2a73;
-    --ok: #1f7a4d;
-    --okbg: #e0f2e8;
-    --warn: #9a5200;
-    --warnbg: #fdeccf;
     --na: #675f75;
-    --nabg: #e9e5ef
+    --nabg: #ddd2ea
 }
 
 @media (prefers-color-scheme: dark) {
     :root {
-        --bad: #f09a9a
-    }
-
-    html[data-mode=l], .app-l, .src-l {
+        --bad: #f09a9a;
         --bg: #10151b;
         --card: #192029;
         --ink: #e8edf2;
@@ -53,19 +56,26 @@ html[data-mode=o], .app-o, .src-o {
         --nabg: #242d37
     }
 
-    html[data-mode=o], .app-o, .src-o {
-        --bg: #131018;
-        --card: #1d1925;
+    .app-l, .src-l {
+        --bg: #142233;
+        --card: #1a2b3f;
+        --ink: #e8edf2;
+        --mut: #9db0c3;
+        --line: #2b4058;
+        --acc: #9cc2ee;
+        --na: #a3b6c8;
+        --nabg: #223548
+    }
+
+    .app-o, .src-o {
+        --bg: #1d1730;
+        --card: #261d3a;
         --ink: #ece8f2;
         --mut: #a398b3;
-        --line: #2f2839;
+        --line: #3b2f55;
         --acc: #c7a9f0;
-        --ok: #7fd3a3;
-        --okbg: #17372a;
-        --warn: #f1b266;
-        --warnbg: #3d2a10;
         --na: #a398b3;
-        --nabg: #272031
+        --nabg: #30264a
     }
 }
 
@@ -186,7 +196,7 @@ html[data-view=ref] .app h1 {
 }
 
 /* ---- search box, no-match block and reference links (above the tools) ---- */
-#top, #nomatch, #refs {
+#top, #nomatch, #refs, #ddwrap {
     max-width: 680px;
     margin: 0 auto;
     padding: 0 16px
@@ -274,12 +284,31 @@ html[data-view=ref] .app h1 {
     color: var(--ink)
 }
 
+#ddwrap {
+    padding-bottom: 24px
+}
+
 .nm-g2 summary {
+    display: block;
+    list-style: none;
+    text-align: center;
     padding: 9px 0;
     cursor: pointer;
     font-size: 15px;
     font-weight: 600;
     color: var(--acc)
+}
+
+.nm-g2 summary::-webkit-details-marker {
+    display: none
+}
+
+.nm-g2 summary::after {
+    content: ' ▾'
+}
+
+.nm-g2[open] summary::after {
+    content: ' ▴'
 }
 
 .nm-g2 .card {
