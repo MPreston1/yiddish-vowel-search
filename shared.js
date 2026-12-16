@@ -198,7 +198,11 @@ Shared.dictBlock = (() => {
 .ydd .ydd-sub{margin:10px 0 2px;font-weight:600;opacity:.8}
 .ydd .ydd-p{margin:4px 0;white-space:pre-line}
 .ydd .ydd-in{padding:0 0 8px}
-.ydd .ydd-src{display:inline-block;margin-top:6px;font-size:.9em}`;
+.ydd .ydd-src{display:inline-block;margin-top:6px;font-size:.9em}
+.ydd .ydd-ent{margin-top:16px}
+.ydd .ydd-hd{font-weight:700;margin:0 0 2px}
+.ydd .ydd-hw{font-size:1.1em}
+.ydd .ydd-gl{font-weight:400;opacity:.8}`;
         document.head.appendChild(st)
     })();
 
@@ -252,54 +256,132 @@ Shared.dictBlock = (() => {
         return Object.keys(YDD_WANT).map(k => ({name: YDD_WANT[k], items: secs[k] || []}))
     }
 
+    // The dictionary's search index lists every headword, including homographs told apart by a number (שול 1, שול 2)
+    // or a Roman numeral (אַשכּנז II), so a word can be matched to all of its entries. It is cached for a week.
+    const YDD_ORIGIN = 'https://yiddish-dialect-dictionary.github.io/';
+    const ydd_kv = kv('ydd');
+    let yddIndexP = null;
+
+    function yddLoadIndex() {
+        if (!yddIndexP) yddIndexP = (async () => {
+            try {
+                const c = await ydd_kv.get('index-v1');
+                if (c && c.rows && Date.now() - c.t < 7 * 864e5) return c.rows
+            } catch (e) {
+            }
+            const res = await fetch(`${YDD}search-index.json`);
+            if (!res.ok) throw new Error('index');
+            const rows = (await res.json()).map(r => [String(r.hw || ''), r.gl || '', r.url || '']);
+            try {
+                await ydd_kv.set('index-v1', {t: Date.now(), rows})
+            } catch (e) {
+            }
+            return rows
+        })().catch(() => {
+            yddIndexP = null;   // try again next time
+            return null
+        });
+        return yddIndexP
+    }
+
+    const yddCanon = s => (s || '').normalize('NFD').replace(/\u05F0/g, 'וו').replace(/\u05F1/g, 'וי').replace(/\u05F2/g, 'יי').replace(/\s+/g, ' ').trim();
+    const YDD_ROMAN = {I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10};
+
+    // Every headword that is this word, with or without a trailing number, in order (plain first, then 1, 2, 3 …).
+    function yddEntriesFor(rows, word) {
+        const want = new Set(yddCandidates(word).map(yddCanon)), out = [];
+        for (const [hw, gl, url] of rows) {
+            const h = hw.trim(), m = /^(.*\S)\s+(\d+|[IVX]+)$/.exec(h);
+            const base = m ? m[1] : h, n = m ? (/^\d+$/.test(m[2]) ? +m[2] : YDD_ROMAN[m[2]] || 99) : 0;
+            if (url && want.has(yddCanon(base))) out.push({hw: h, gl, url: new URL(url, YDD_ORIGIN).href, n})
+        }
+        return out.sort((x, y) => x.n - y.n)
+    }
+
+    async function yddFetchEntry(url) {
+        const res = await fetch(url);
+        if (!res.ok) return null;
+        const secs = yddParse(await res.text());
+        return secs ? {url, sections: secs} : null
+    }
+
     async function yddLookup(word) {
         if (yddCache.has(word)) return yddCache.get(word);
-        for (const cand of yddCandidates(word)) {
-            const url = `${YDD}entry/${encodeURIComponent(cand)}/`;
-            let res;
+        let entries = [];
+        const rows = await yddLoadIndex();   // null if it cannot be loaded: then the address is guessed, as before
+        if (rows) {
+            const found = yddEntriesFor(rows, word);
             try {
-                res = await fetch(url)
+                entries = (await Promise.all(found.map(async f => {
+                    const e = await yddFetchEntry(f.url);
+                    return e && {...e, hw: f.hw, gl: f.gl}
+                }))).filter(Boolean)
             } catch (e) {
                 throw new Error('offline')
             }
-            if (!res.ok) continue;
-            const secs = yddParse(await res.text());
-            if (secs) {
-                const hit = {url, sections: secs};
-                yddCache.set(word, hit);
-                return hit
+        }
+        if (!entries.length) {   // not in the index (or no index): try the word itself as the address
+            for (const cand of yddCandidates(word)) {
+                let e;
+                try {
+                    e = await yddFetchEntry(`${YDD}entry/${encodeURIComponent(cand)}/`)
+                } catch (err) {
+                    throw new Error('offline')
+                }
+                if (e) {
+                    entries = [{...e, hw: cand, gl: ''}];
+                    break
+                }
             }
         }
-        yddCache.set(word, null);
-        return null
+        const hit = entries.length ? {entries} : null;
+        if (rows) yddCache.set(word, hit);   // an answer found without the index might miss numbered entries, so it is not kept
+        return hit
     }
 
     function yddRender(box, hit) {
         box.innerHTML = '';
-        for (const sec of hit.sections) {
-            const d = el('details'), sm = el('summary', null, sec.items.length ? sec.name : `${sec.name} — no entries`);
-            d.append(sm);
-            if (!sec.items.length) {
-                d.className = 'ydd-empty';
-                sm.addEventListener('click', e => e.preventDefault())
-            } else {
-                const inner = el('div', 'ydd-in');
-                inner.dir = 'rtl';   // the entries are Yiddish: right-to-left and right-aligned (the section names above stay left-to-right)
-                for (const it of sec.items) {
-                    const n = el('div', it.t === 'p' ? 'ydd-p' : 'ydd-sub', it.s);
-                    n.dir = 'rtl';
-                    n.lang = 'yi';
-                    inner.append(n)
+        const many = hit.entries.length > 1;
+        for (const e of hit.entries) {
+            const host = many ? el('div', 'ydd-ent') : box;
+            if (many) {   // homographs: say which entry is which
+                const h = el('div', 'ydd-hd'), w = el('span', 'ydd-hw', e.hw);
+                w.dir = 'rtl';
+                w.lang = 'yi';
+                h.append(w);
+                if (e.gl) {
+                    const g = el('span', 'ydd-gl', ' — ' + e.gl);
+                    g.dir = 'ltr';
+                    h.append(g)
                 }
-                d.append(inner)
+                host.append(h);
+                box.append(host)
             }
-            box.append(d)
+            for (const sec of e.sections) {
+                const d = el('details'), sm = el('summary', null, sec.items.length ? sec.name : `${sec.name} — no entries`);
+                d.append(sm);
+                if (!sec.items.length) {
+                    d.className = 'ydd-empty';
+                    sm.addEventListener('click', ev => ev.preventDefault())
+                } else {
+                    const inner = el('div', 'ydd-in');
+                    inner.dir = 'rtl';   // the entries are Yiddish: right-to-left and right-aligned (the section names above stay left-to-right)
+                    for (const it of sec.items) {
+                        const n = el('div', it.t === 'p' ? 'ydd-p' : 'ydd-sub', it.s);
+                        n.dir = 'rtl';
+                        n.lang = 'yi';
+                        inner.append(n)
+                    }
+                    d.append(inner)
+                }
+                host.append(d)
+            }
+            const a = el('a', 'ydd-src', 'Open this entry on the Yiddish Dialect Dictionary ↗');
+            a.href = e.url;
+            a.target = '_blank';
+            a.rel = 'noopener';
+            host.append(a)
         }
-        const a = el('a', 'ydd-src', 'Open this entry on the Yiddish Dialect Dictionary ↗');
-        a.href = hit.url;
-        a.target = '_blank';
-        a.rel = 'noopener';
-        box.append(a)
     }
 
     function dictBlock(word) {
