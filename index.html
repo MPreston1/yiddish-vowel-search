@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <title>Yiddish Vowel Search</title>
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Yiddish Vowel Search">
+    <meta name="theme-color" content="#16324f">
+    <script>
+        // Pick the starting mode before first paint: #length / #oy in the address, else the last one used.
+        (function () {
+            var m = 'l';
+            try {
+                var h = location.hash.slice(1);
+                m = h === 'oy' ? 'o' : h === 'length' ? 'l' : (localStorage.getItem('vowelMode') || 'l')
+            } catch (e) {
+            }
+            m = m === 'o' ? 'o' : 'l';
+            document.documentElement.dataset.mode = m;
+            var t = document.querySelector('meta[name=theme-color]');
+            if (t) t.content = m === 'o' ? '#4a2a73' : '#16324f'
+        })();
+    </script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="modebar">
+    <div class="in" role="tablist" aria-label="Choose a tool">
+        <button type="button" id="mode-l" data-m="l" role="tab">Vowel Length</button>
+        <button type="button" id="mode-o" data-m="o" role="tab"><span class="he" lang="yi">ױ</span> Vowel Pronunciation
+        </button>
+    </div>
+</div>
+<section class="app app-l" id="app-l">
+    <h1>
+        <button type="button" class="rulelink" id="l-vlbtn" title="What is vowel length?">Vowel Length</button>
+        Identifier for Yiddish Dialects
+    </h1>
+    <header>
+        <!-- The one search box for both tools. shared.js moves it into whichever tool is showing. -->
+        <div id="l-qslot">
+            <div class="qrow" id="qrow"><input id="q" type="search" dir="auto" lang="yi"
+                                               placeholder="Search a Yiddish word…" autocomplete="off"
+                                               autocapitalize="off" spellcheck="false">
+                <button type="button" id="yid-toggle" class="yid-toggle" title="Toggle Yiddish typing (or type ~)"
+                        aria-pressed="false" aria-label="Toggle Yiddish typing">A
+                </button>
+                <button type="button" id="kb-open" class="yid-toggle kb-open" title="View keyboard layout"
+                        aria-label="View keyboard layout">⌨
+                </button>
+            </div>
+        </div>
+        <button type="button" id="l-helpbtn" class="helpbtn">No match in the database? Click here to try applying the
+            rules
+        </button>
+        <div class="status"><span id="l-count"></span>
+            <button id="l-refresh" class="refresh" type="button">Refresh data</button>
+        </div>
+        <nav class="tabs" id="l-tabs">
+            <button type="button" data-v="search" class="on">Search for Length</button>
+            <button type="button" data-v="tables">Pronunciation Tables</button>
+            <button type="button" data-v="notes">Footnotes</button>
+        </nav>
+    </header>
+    <div id="l-results"></div>
+    <button id="l-more" class="more" type="button" hidden>Show more</button>
+    <div id="l-tables" hidden></div>
+    <div id="l-notes" hidden></div>
+    <footer class="tools">
+        <button type="button" id="l-exp" hidden>Export data</button>
+        <button type="button" id="l-imp" hidden>Import data</button>
+        <input type="file" id="l-impfile" accept=".json,application/json" hidden></footer>
+    <p class="credit">Based on the <a
+            href="https://docs.google.com/presentation/d/1OzduSlGXEnK3ZCFV1P83UKeNwms5MjKgagxxe6kpKZY/edit?slide=id.h105c52efcca4e630_2_0#slide=id.h105c52efcca4e630_2_0"
+            target="_blank" rel="noopener">“L.O.K.SH.N Guide to Vowel Length”</a> and the <a
+            href="https://docs.google.com/spreadsheets/d/1Vip_J4QjpMBorfov15jmbXouSXQMAmMXT0EbYsYfPkc/edit?gid=671156978#gid=671156978"
+            target="_blank" rel="noopener">“Companion Database for the L.O.K.SH.N Guide to Vowel Length,”</a> both
+        compiled by Arun (Arele) Schaechter Viswanath. The Yiddish typing keyboard is based on the <a
+            href="https://github.com/ibleaman/Yiddish-Klal" target="_blank" rel="noopener">Yiddish Klal keyboard layout</a>
+        created by Isaac L. Bleaman.</p>
+</section>
+<section class="app app-o" id="app-o">
+    <h1>Pronunciation of <span class="he" lang="yi">ױ</span> by Yiddish Dialect</h1>
+    <header>
+        <div id="o-qslot"></div>
+        <div class="status"><span id="o-count"></span>
+            <button id="o-refresh" class="refresh" type="button">Refresh data</button>
+        </div>
+        <nav class="tabs" id="o-tabs">
+            <button type="button" data-v="search" class="on">Search</button>
+            <button type="button" data-v="groups">Groups</button>
+            <button type="button" data-v="pairs">Pairs</button>
+        </nav>
+    </header>
+    <div id="o-results"></div>
+    <button id="o-more" class="more" type="button" hidden>Show more</button>
+    <div id="o-groups" hidden></div>
+    <div id="o-pairs" hidden></div>
+    <footer class="tools">
+        <button type="button" id="o-exp" hidden>Export data</button>
+        <button type="button" id="o-imp" hidden>Import data</button>
+        <input type="file" id="o-impfile" accept=".json,application/json" hidden></footer>
+    <p class="credit">Based on <a
+            href="https://www.facebook.com/arun.avrum.viswanath/posts/pfbid0uQkRvTzjkXD2cPCEdBobP9nGxVMJNLaASXHVRKxkZYy59v4NMNE6BRaDEBWxb92El"
+            target="_blank" rel="noopener">“Oy!: a self-directed guide to the <span class="he">וי</span> vowel for
+        dialect-aspirers,”</a> compiled by Arele Schaechter Viswanath. The Yiddish typing keyboard is based on the <a
+            href="https://github.com/ibleaman/Yiddish-Klal" target="_blank" rel="noopener">Yiddish Klal keyboard layout</a>
+        created by Isaac L. Bleaman.</p>
+</section>
+<script src="jszip.min.js"></script>
+<script src="shared.js"></script>
+<script src="rules.js"></script>
+<script src="rulefinder.js"></script>
+<script src="length.js"></script>
+<script src="oy.js"></script>
+</body>
+</html>
