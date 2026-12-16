@@ -158,7 +158,7 @@
             return
         }
         const latin = /[a-z]/i.test(raw);
-        matches = rankMatches(words, q, w => latin ? w.ng : w.nw);
+        matches = rankMatches(words, q, w => latin ? w.ng : w.nw, null, QBar.exact());
         shown = 0;
         R.innerHTML = '';
         if (!matches.length) {
