@@ -1,0 +1,68 @@
+name: Branch Preview & Cleanup
+
+on:
+  push:
+    branches:
+      - vowel-picker
+  delete:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: preview-vowel-picker
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    if: >
+      (github.event_name == 'push' && github.ref_name == 'vowel-picker') ||
+      (github.event_name == 'delete' && github.event.ref_type == 'branch' && github.event.ref == 'vowel-picker')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code (when deploying)
+        if: github.event_name == 'push'
+        uses: actions/checkout@v4
+
+      - name: Deploy or remove preview subfolder on gh-pages
+        env:
+          BRANCH_NAME: "vowel-picker"
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+
+          SAFE_SLUG="$(printf '%s' "$BRANCH_NAME" | sed 's/[^a-zA-Z0-9._-]/-/g')"
+          PREVIEW_DIR="preview/${SAFE_SLUG}"
+          SOURCE_DIR="."
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git fetch origin gh-pages
+          git checkout -B gh-pages origin/gh-pages
+
+          if [ "$EVENT_NAME" = "delete" ]; then
+            rm -rf "$PREVIEW_DIR"
+            if [ -n "$(git status --porcelain)" ]; then
+              git add -A
+              git commit -m "Remove preview for ${BRANCH_NAME}"
+              git push origin gh-pages
+            fi
+          else
+            rm -rf "$PREVIEW_DIR"
+            mkdir -p "$PREVIEW_DIR"
+
+            tar --exclude='.git' \
+                --exclude='.github' \
+                --exclude='preview' \
+                --exclude='node_modules' \
+                -cf - -C "$SOURCE_DIR" . | tar -xf - -C "$PREVIEW_DIR"
+
+            touch "$PREVIEW_DIR/.nojekyll"
+
+            git add -A
+            if [ -n "$(git status --porcelain)" ]; then
+              git commit -m "Deploy preview for ${BRANCH_NAME}"
+              git push origin gh-pages
+            fi
+          fi
