@@ -117,9 +117,21 @@ const Shared = (() => {
         return box
     }
 
-    // Adds the search keys nw (word) and ng (gloss) to a row, with all vowel and letter marks removed; returns the row.
+    // ---- search keys used by both tools (moved here from length.js) ----
+    // Search key for Yiddish words: keeps the vowel marks and letter marks (פ vs פּ, ב vs בּ, ש vs שׂ, אַ vs אָ),
+    // but treats the ligatures as their spelled-out letters (װ = וו, ױ = וי, ײ = יי). Punctuation and spaces are ignored.
+    // The exceptions: וּ (shuruk) counts as ו, יִ (hiriq) counts as י, and פֿ and בֿ (with rafe) count as פ and ב.
+    const searchKey = s => (s || '').normalize('NFD').replace(/(ו)\u05BC/g, '$1').replace(/(י)\u05B4/g, '$1').replace(/([בפ])\u05BF/g, '$1').replace(/\u05F0/g, 'וו').replace(/\u05F1/g, 'וי').replace(/\u05F2/g, 'יי').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '');
+    // Partial match, but a typed letter never matches a longer version of itself:
+    // ב must not match בּ or בֿ, ש must not match שׂ, א must not match אַ. So the match may not end just before a mark.
+    function findAt(s, q) {
+        for (let p = s.indexOf(q); p >= 0; p = s.indexOf(q, p + 1))
+            if (!/[\u0591-\u05C7]/.test(s[p + q.length] || '')) return p;
+        return -1
+    }
+
+    // Adds the search key ng (gloss) to a row, with all vowel and letter marks removed; returns the row.
     function addKeys(r) {
-        r.nw = norm(r.word);
         r.ng = norm(r.gloss);
         return r
     }
@@ -180,7 +192,7 @@ const Shared = (() => {
         return true
     }
 
-    return {el, norm, addKeys, rankMatches, showMore, fetchSheet, modal, saveJSON}
+    return {el, norm, searchKey, findAt, addKeys, rankMatches, showMore, fetchSheet, modal, saveJSON}
 })();
 
 // ---- Yiddish Dialect Dictionary: Central and Hasidic sections, fetched on demand. Shared.dictBlock(word) returns the button and its results area. ----
