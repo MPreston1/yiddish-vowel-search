@@ -1,0 +1,57 @@
+name: Deploy Main to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+concurrency:
+  group: deploy-main-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main code
+        uses: actions/checkout@v4
+
+      - name: Stage main site files outside workspace
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/main-site"
+          mkdir -p "$RUNNER_TEMP/main-site"
+          tar --exclude='.git' \
+              --exclude='.github' \
+              --exclude='preview' \
+              --exclude='node_modules' \
+              -cf - . | tar -xf - -C "$RUNNER_TEMP/main-site"
+
+      - name: Publish root files to gh-pages without touching preview/
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git fetch origin gh-pages
+          git checkout -B gh-pages origin/gh-pages
+
+          # Remove existing root files/folders except .git, .github, and preview
+          find . -mindepth 1 -maxdepth 1 \
+            ! -name '.git' \
+            ! -name '.github' \
+            ! -name 'preview' \
+            -exec rm -rf {} +
+
+          cp -a "$RUNNER_TEMP/main-site/." .
+          touch .nojekyll
+
+          git add -A
+          if [ -n "$(git status --porcelain)" ]; then
+            git commit -m "Deploy main branch to gh-pages root"
+            git push origin gh-pages
+          fi
