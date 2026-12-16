@@ -7,7 +7,14 @@
         DIALS = [['Klal', 'Klal (Standard)'], ['NEY', 'NEY (Northeastern)'], ['CY', 'CY (Central)'], ['SEY', 'SEY (Southeastern)']];
     const root = document.getElementById('app-o'), $ = id => document.getElementById('o-' + id);
 
-    const {el, norm, addKeys, fetchSheet, modal, saveJSON, rankMatches, showMore} = Shared;
+    const {el, norm, addKeys, fetchSheet, modal, saveJSON, rankMatches, showMore, searchKey, findAt} = Shared;
+    // Search key of a word: keeps vowel points and letter marks (same rules as the length tool); computed once per word, not saved in the offline data.
+    const keyCache = new WeakMap();
+    const wordKey = w => {
+        let k = keyCache.get(w);
+        if (k === undefined) keyCache.set(w, k = searchKey(w.word));
+        return k
+    };
     // The search box is shared with the other tool (it moves into whichever tool is showing).
     const Q = QBar.input, active = () => !Route.inRef();
     const {get: idbGet, set: idbSet} = kv('oy-lookup');
@@ -149,7 +156,7 @@
 
     // ---- search
     function search() {
-        const raw = Q.value.trim(), q = norm(raw), R = $('results');
+        const raw = Q.value.trim(), latin = /[a-z]/i.test(raw), q = latin ? norm(raw) : searchKey(raw), R = $('results');
         if (!q) {
             matches = [];
             R.innerHTML = words.length ? '<p class="msg">Type a Yiddish word to search. Partial matches are included. English glosses work too.</p>' : '';
@@ -157,8 +164,7 @@
             Route.report('o', null);
             return
         }
-        const latin = /[a-z]/i.test(raw);
-        matches = rankMatches(words, q, w => latin ? w.ng : w.nw, null, QBar.exact());
+        matches = rankMatches(words, q, w => latin ? w.ng : wordKey(w), latin ? null : findAt, QBar.exact());
         shown = 0;
         R.innerHTML = '';
         if (!matches.length) {
