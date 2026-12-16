@@ -1199,3 +1199,7 @@ button.wbtn {
 .af label.pq {
     margin: 6px 0
 }
+
+.modal .tw:last-of-type {
+    margin-bottom: 8px
+}
