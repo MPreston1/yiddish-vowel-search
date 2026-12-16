@@ -1203,3 +1203,24 @@ button.wbtn {
 .modal .tw:last-of-type {
     margin-bottom: 8px
 }
+
+/* the Length pop-up shrinks to fit its tables */
+.modal.lenpop {
+    width: auto;
+    max-width: 100%
+}
+
+.lenpop table {
+    width: auto
+}
+
+.lenpop th, .lenpop td {
+    padding: 6px 12px;
+    white-space: nowrap
+}
+
+/* the note under the tables wraps to the tables' width instead of widening the pop-up */
+.lenpop > .wmut {
+    width: 0;
+    min-width: 100%
+}

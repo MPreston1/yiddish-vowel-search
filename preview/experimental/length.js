@@ -226,13 +226,14 @@
 
     function showLenTable(len, vow) {
         const box = modal(root, `Pronunciation of ${len} [${vow}]`);
+        box.classList.add('lenpop');
         const ts = slide ? slide.tables.map(t => lenTable(t, len, vow)).filter(Boolean) : [];
         if (!ts.length) {
             box.append(el('p', 'msg', slide ? `No pronunciation table has a row for [${vow}].` : (slideErr ? `Could not load the tables (${slideErr}).` : 'The tables are still loading. Try again in a moment.')));
             return
         }
         for (const x of ts) box.append(x);
-        box.append(el('p', 'wmut', 'Superscript numbers refer to the footnotes (Footnotes tab).'))
+        box.append(el('p', 'wmut', 'Superscript numbers refer to the footnotes on the “Vowel length footnotes” reference page.'))
     }
 
     const findSlideRule = txt => Rules.findSlideRule(slide && slide.srules, txt);
