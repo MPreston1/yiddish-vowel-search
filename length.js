@@ -456,6 +456,21 @@
 
     let wz = null, wzOn = false;
 
+    // Where the rule finder draws itself: the box under the "try applying the rules" button on the combined page (shared.js), else the results area.
+    const wzHost = () => (Shared.wizardHost && Shared.wizardHost()) || $('results');
+
+    function wzTop() {
+        const h = wzHost();
+        if (h.scrollIntoView) h.scrollIntoView({block: 'start'})
+    }
+
+    // "Back to search": close the rule finder and show the search results again.
+    function backToSearch() {
+        wzOn = false;
+        if (Shared.closeRules) Shared.closeRules();
+        search()
+    }
+
     // Opens the rule finder for the word in the search box. The first screen asks: manual questions or semi-automated finder.
     function startWizard(word) {
         $('more').hidden = true;
@@ -473,7 +488,7 @@
         matches = [];
         shown = 0;
         $('more').hidden = true;
-        const R = $('results'), box = el('div', 'wiz');
+        const R = wzHost(), box = el('div', 'wiz');
         R.innerHTML = '';
         box.append(el('p', 'wq', 'Type a word in the search box first.'));
         box.append(el('p', 'wmut', 'The rule finder works on a word. Type a Yiddish word above, then click “No match in the database?” again.'));
@@ -505,7 +520,7 @@
     }
 
     function renderWizard() {
-        const R = $('results'), s = wz.cur, notes = s.notes || [];
+        const R = wzHost(), s = wz.cur, notes = s.notes || [];
         if (s.t === 'auto') return renderAuto();
         R.innerHTML = '';
         const box = el('div', 'wiz');
@@ -532,7 +547,7 @@
                 ['Apply the rules manually', () => wizGo({t: 'q0'})],
                 ['Use the semi-automated rule finder (only for words not from loshn-koydesh)', () => {
                     wizGo({t: 'auto'});
-                    window.scrollTo(0, 0)
+                    wzTop()
                 }]]) {
                 const b = el('button', 'wbtn', label);
                 b.type = 'button';
@@ -593,11 +608,11 @@
         }
         const bs = el('button', null, 'Back to search');
         bs.type = 'button';
-        bs.onclick = search;
+        bs.onclick = backToSearch;
         nav.append(bs);
         box.append(nav);
         R.append(box);
-        window.scrollTo(0, 0)
+        wzTop()
     }
 
 // ---- Semi-automated rule finder (only for words that are not loshn-koydesh); the engine is in rulefinder.js ----
@@ -611,7 +626,7 @@
     const afShow = r => r.srule ? showSlideRule(r.srule) : showRule(r);
 
     function renderAuto() {
-        const R = $('results'), st = wz.auto, word = wz.word;
+        const R = wzHost(), st = wz.auto, word = wz.word;
         R.innerHTML = '';
         const out = el('div', 'af');
         R.append(out);
@@ -660,7 +675,7 @@
         };
         const bs = el('button', null, 'Back to search');
         bs.type = 'button';
-        bs.onclick = search;
+        bs.onclick = backToSearch;
         nav.append(bk, bs);
         out.append(nav)
     }

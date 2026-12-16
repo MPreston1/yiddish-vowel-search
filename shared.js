@@ -757,7 +757,8 @@ const Route = (() => {
     let lastView = '';                 // the listing of data, sources and reference pages opens on the start page and folds away when you search
     const cnt = {l: null, o: null};    // matches found by each tool for the word in the box (null: not known yet)
     let ddBuilt = '';                  // the word the dictionary button at the bottom was made for
-    let forcedL = false, built = '';   // the rule finder was opened; the no-match block currently shown (for this word)
+    let built = '';                    // the no-match block currently shown (for this word)
+    let wizEl = null;                  // the box under the rules button, where the rule finder draws itself
 
     const nmKey = q => q + '|' + (Shared.group2 && Shared.group2() ? 1 : 0);   // rebuilt when the ױ rules finish loading
 
@@ -772,13 +773,13 @@ const Route = (() => {
         box.append(el('h2', 'nm-h', 'No match in the database?'));
         const rb = el('button', 'helpbtn', 'Click here to try applying the rules for vowel length');
         rb.type = 'button';
+        wizEl = el('div', 'nm-wiz src-l');   // the rule finder opens here, right under its button, in the vowel-length colors
+        wizEl.hidden = true;
         rb.onclick = () => {
-            forcedL = true;
-            layout();
-            if (Shared.openRules) Shared.openRules();
-            apps.l.scrollIntoView({behavior: 'smooth', block: 'start'})
+            wizEl.hidden = false;
+            if (Shared.openRules) Shared.openRules()
         };
-        box.append(rb);
+        box.append(rb, wizEl);
         const g2 = Shared.group2 && Shared.group2();
         if (g2) {
             const d = el('details', 'nm-g2 src-o'), body = el('div', 'nm-g2-body');
@@ -815,7 +816,7 @@ const Route = (() => {
             return
         }
         const found = cnt.l > 0 || cnt.o > 0, none = !found && (cnt.l === 0 || cnt.o === 0);
-        apps.l.hidden = !(cnt.l > 0 || forcedL);
+        apps.l.hidden = !(cnt.l > 0);
         apps.o.hidden = !(cnt.o > 0);
         if (none) {
             if (built !== nmKey(q)) build(q);
@@ -845,7 +846,6 @@ const Route = (() => {
     QBar.input.addEventListener('input', () => {
         if (ref) searchTab(ref).click();   // typing leaves the reference page
         cnt.l = cnt.o = null;
-        forcedL = false;
         layout()
     });
 
@@ -874,6 +874,13 @@ const Route = (() => {
         QBar.input.dispatchEvent(new Event('input', {bubbles: true}));
         window.scrollTo(0, 0)
     });
+
+    Shared.wizardHost = () => wizEl && wizEl.isConnected ? wizEl : null;
+    Shared.closeRules = () => {
+        if (!wizEl) return;
+        wizEl.textContent = '';
+        wizEl.hidden = true
+    };
 
     layout();
     return {inRef: () => !!ref, report, refView}
