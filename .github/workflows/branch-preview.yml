@@ -3,24 +3,24 @@ name: Branch Preview & Cleanup
 on:
   push:
     branches:
-      - vowel-picker
+      - experimental
   delete:
 
 permissions:
   contents: write
 
 concurrency:
-  group: preview-vowel-picker
+  group: preview-experimental
   cancel-in-progress: true
 
 jobs:
   preview:
     if: >
-      (github.event_name == 'push' && github.ref_name == 'vowel-picker') ||
-      (github.event_name == 'delete' && github.event.ref_type == 'branch' && github.event.ref == 'vowel-picker')
+      (github.event_name == 'push' && github.ref_name == 'experimental') ||
+      (github.event_name == 'delete' && github.event.ref_type == 'branch' && github.event.ref == 'experimental')
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout vowel-picker code (when deploying)
+      - name: Checkout experimental code (when deploying)
         if: github.event_name == 'push'
         uses: actions/checkout@v4
 
@@ -37,7 +37,7 @@ jobs:
 
       - name: Deploy or remove preview subfolder on gh-pages
         env:
-          BRANCH_NAME: "vowel-picker"
+          BRANCH_NAME: "experimental"
           EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
