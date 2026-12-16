@@ -1,7 +1,7 @@
 /* The page (background, title, search box, buttons) always uses the neutral palette below. Only the cards that belong to a tool
    get a tinted palette of their own: blue for vowel length (.app-l, .src-l) and purple for the ױ vowel (.app-o, .src-o). */
 :root {
-    --qh: 76px;
+    --qh: 104px;
     --bad: #a12a2a;
     --bg: #eceff3;
     --card: #fff;
@@ -230,8 +230,33 @@ html[data-view=ref] .app h1 {
     background: var(--bg)
 }
 
+#qwrap {
+    display: flex;
+    flex-direction: column;
+    gap: 4px
+}
+
 #qwrap .qrow {
-    height: 100%
+    flex: 1;
+    min-height: 0
+}
+
+#qwrap .exact {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    color: var(--mut);
+    cursor: pointer
+}
+
+#qwrap .exact input {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    margin: 0;
+    accent-color: var(--acc)
 }
 
 .pk-q {
