@@ -97,7 +97,7 @@
             Route.report('l', null);
             return
         }
-        matches = rankMatches(rows, q, r => latin ? r.ng : rowKey(r), latin ? null : findAt);
+        matches = rankMatches(rows, q, r => latin ? r.ng : rowKey(r), latin ? null : findAt, QBar.exact());
         shown = 0;
         $('results').innerHTML = '';
         if (!matches.length) {

@@ -126,11 +126,16 @@ const Shared = (() => {
 
     // Search results: the items whose key contains q, best first (exact match, then starts with q, then contains q; shorter keys first).
     // keyOf(item) gives the text to look in; find(key, q) can replace the default indexOf.
-    function rankMatches(items, q, keyOf, find) {
+    // With exact = true, only the items whose key equals q are returned.
+    function rankMatches(items, q, keyOf, find, exact) {
         const m = [];
         for (const it of items) {
             const s = keyOf(it);
             if (!s) continue;
+            if (exact) {
+                if (s === q) m.push([0, s.length, it]);
+                continue
+            }
             const p = find ? find(s, q) : s.indexOf(q);
             if (p < 0) continue;
             m.push([s === q ? 0 : p === 0 ? 1 : 2, s.length, it])
@@ -561,8 +566,13 @@ const YT = (() => {
 const QBar = (() => {
     const wrap = document.getElementById('qwrap'), input = document.getElementById('q');
     YT.attach(input, document.getElementById('yid-toggle'));
+    // "Exact matches only": changing it repeats the current search (a fake input event reaches both tools and the page layout).
+    const exactBox = document.getElementById('exact');
+    exactBox.addEventListener('change', () => {
+        if (input.value.trim()) input.dispatchEvent(new Event('input', {bubbles: true}))
+    });
     // A tool calls this when it opens a tab with no search (tables, footnotes, groups, pairs: h = true) or goes back to its search tab.
-    return {wrap, input, hide: (m, h) => Route.refView(m, h)}
+    return {wrap, input, exact: () => exactBox.checked, hide: (m, h) => Route.refView(m, h)}
 })();
 
 // ---- Keyboard layout viewer: a picture of the Yiddish Klal layout drawn straight from YK_MAP, so it cannot drift out of sync with what the keys type.
