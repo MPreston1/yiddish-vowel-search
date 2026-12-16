@@ -267,6 +267,11 @@ html[data-view=ref] .app h1 {
     padding-bottom: 8px
 }
 
+#nomatch .nm-wiz {
+    margin-top: 8px;
+    scroll-margin-top: calc(var(--qh) + env(safe-area-inset-top, 0px) + 8px)
+}
+
 #nomatch .nm-h {
     margin: 12px 0 0;
     font-size: 16px;
