@@ -11,7 +11,6 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Yiddish Vowel Search">
     <meta name="theme-color" content="#16324f">
-    <script>document.documentElement.dataset.mode = 'l'</script>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -35,7 +34,7 @@
 <details id="refs" dir="ltr" open>
     <summary>Data, sources and reference pages</summary>
     <article class="card src src-l">
-        <h2>Vowel Length Identifier for Yiddish Dialects</h2>
+        <h2><button type="button" class="rulelink vlintro" title="What is vowel length?">Vowel Length</button> Identifier for Yiddish Dialects</h2>
         <dl>
             <dt>Data</dt>
             <dd>
@@ -85,7 +84,7 @@
 <div id="nomatch" hidden></div>
 <section class="app app-l" id="app-l" hidden>
     <h1>
-        <button type="button" class="rulelink" id="l-vlbtn" title="What is vowel length?">Vowel Length</button>
+        <button type="button" class="rulelink vlintro" id="l-vlbtn" title="What is vowel length?">Vowel Length</button>
         Identifier for Yiddish Dialects
     </h1>
     <header>
@@ -122,6 +121,7 @@
         <button type="button" id="o-imp" hidden>Import data</button>
         <input type="file" id="o-impfile" accept=".json,application/json" hidden></footer>
 </section>
+<div id="ddwrap" hidden></div>
 <script src="jszip.min.js"></script>
 <script src="shared.js"></script>
 <script src="rules.js"></script>
