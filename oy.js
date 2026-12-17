@@ -7,9 +7,16 @@
         DIALS = [['Klal', 'Klal (Standard)'], ['NEY', 'NEY (Northeastern)'], ['CY', 'CY (Central)'], ['SEY', 'SEY (Southeastern)']];
     const root = document.getElementById('app-o'), $ = id => document.getElementById('o-' + id);
 
-    const {el, norm, addKeys, fetchSheet, modal, saveJSON, rankMatches, showMore} = Shared;
+    const {el, norm, addKeys, fetchSheet, modal, saveJSON, rankMatches, showMore, searchKey, findAt} = Shared;
+    // Search key of a word: keeps vowel points and letter marks (same rules as the length tool); computed once per word, not saved in the offline data.
+    const keyCache = new WeakMap();
+    const wordKey = w => {
+        let k = keyCache.get(w);
+        if (k === undefined) keyCache.set(w, k = searchKey(w.word));
+        return k
+    };
     // The search box is shared with the other tool (it moves into whichever tool is showing).
-    const Q = QBar.input, active = () => document.documentElement.dataset.mode === 'o';
+    const Q = QBar.input, active = () => !Route.inRef();
     const {get: idbGet, set: idbSet} = kv('oy-lookup');
 
 // ---- parsing
@@ -149,33 +156,31 @@
 
     // ---- search
     function search() {
-        const raw = Q.value.trim(), q = norm(raw), R = $('results');
+        const raw = Q.value.trim(), latin = /[a-z]/i.test(raw), q = latin ? norm(raw) : searchKey(raw), R = $('results');
         if (!q) {
             matches = [];
             R.innerHTML = words.length ? '<p class="msg">Type a Yiddish word to search. Partial matches are included. English glosses work too.</p>' : '';
             $('more').hidden = true;
+            Route.report('o', null);
             return
         }
-        const latin = /[a-z]/i.test(raw);
-        matches = rankMatches(words, q, w => latin ? w.ng : w.nw);
+        matches = rankMatches(words, q, w => latin ? w.ng : wordKey(w), latin ? null : findAt, QBar.exact());
         shown = 0;
         R.innerHTML = '';
         if (!matches.length) {
-            noMatch(raw, q);
             $('more').hidden = true;
+            Route.report('o', words.length ? 0 : null);
             return
         }
-        more()
+        more();
+        Route.report('o', matches.length)
     }
 
     function more() {
         shown = showMore($('results'), $('more'), matches, shown, PAGE, card)
     }
 
-    function noMatch(raw, q) {
-        const R = $('results');
-        R.append(el('p', 'msg', 'No matches.'));
-        if (/[a-z]/i.test(raw) || !q.includes('וי') || !ruleFor('2')) return;
+    function group2Card(R) {
         const r = ruleFor('2'), c = el('article', 'card');
         c.append(el('div', 'gt', 'Not in the lists'));
         c.append(el('p', null, 'Group 1 is close to exhaustive and Groups 4 and 5 are small, so a word with וי that is in none of them most likely follows Group 2.'));
@@ -347,6 +352,7 @@
 
     function setView(v) {
         $('tabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+        QBar.hide('o', v !== 'search');
         $('results').hidden = v !== 'search';
         $('more').hidden = v !== 'search' || shown >= matches.length;
         $('groups').hidden = v !== 'groups';
@@ -359,10 +365,8 @@
         setView('search');
         search()
     });
-    // Coming back from the other tool: show results for whatever is in the box now.
-    document.addEventListener('modeshown', e => {
-        if (e.detail === 'o') search()
-    });
+    // The "Not in the lists" explanation, for the no-match block on the combined page: returns a function that draws it into a container (null until the rules are loaded).
+    Shared.group2 = () => ruleFor('2') ? host => group2Card(host) : null;
     $('more').onclick = more;
     $('refresh').onclick = () => load(true);
 

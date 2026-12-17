@@ -7,9 +7,9 @@
     const root = document.getElementById('app-l'), $ = id => document.getElementById('l-' + id);
 
 
-    const {el, norm, addKeys, modal, saveJSON, rankMatches, showMore} = Shared, build = Rules.buildRows;   // Database parsing lives in rules.js
+    const {el, norm, addKeys, modal, saveJSON, rankMatches, showMore, searchKey, findAt} = Shared, build = Rules.buildRows;   // Database parsing lives in rules.js
     // The search box is shared with the other tool (it moves into whichever tool is showing).
-    const Q = QBar.input, active = () => document.documentElement.dataset.mode === 'l';
+    const Q = QBar.input, active = () => !Route.inRef();
 
     // After data finishes loading: redraw whatever is on screen without throwing the user out of the rule finder.
     function refresh() {
@@ -68,24 +68,12 @@
         }
     }
 
-    // Search key for Yiddish words: keeps the vowel marks and letter marks (פּ vs פֿ, ב vs בּ vs בֿ, ש vs שׂ, אַ vs אָ),
-    // but treats the ligatures as their spelled-out letters (װ = וו, ױ = וי, ײ = יי). Punctuation and spaces are ignored.
-    // The one exception: וּ (shuruk) counts as ו, and יִ (hiriq) counts as י.
-    const searchKey = s => (s || '').normalize('NFD').replace(/(ו)\u05BC/g, '$1').replace(/(י)\u05B4/g, '$1').replace(/\u05F0/g, 'וו').replace(/\u05F1/g, 'וי').replace(/\u05F2/g, 'יי').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '');
     const keyCache = new WeakMap();   // row -> its search key, computed once
     const rowKey = r => {
         let k = keyCache.get(r);
         if (k === undefined) keyCache.set(r, k = searchKey(r.word));
         return k
     };
-
-    // Partial match, but a typed letter never matches a longer version of itself:
-    // ב must not match בּ or בֿ, ש must not match שׂ, א must not match אַ. So the match may not end just before a mark.
-    function findAt(s, q) {
-        for (let p = s.indexOf(q); p >= 0; p = s.indexOf(q, p + 1))
-            if (!/[\u0591-\u05C7]/.test(s[p + q.length] || '')) return p;
-        return -1
-    }
 
     function search() {
         wzOn = false;
@@ -94,20 +82,29 @@
             matches = [];
             $('results').innerHTML = rows.length ? '<p class="msg">Type a Yiddish word to search. Partial matches are included.</p>' : '';
             $('more').hidden = true;
+            Route.report('l', null);
             return
         }
-        matches = rankMatches(rows, q, r => latin ? r.ng : rowKey(r), latin ? null : findAt);
+        matches = rankMatches(rows, q, r => latin ? r.ng : rowKey(r), latin ? null : findAt, QBar.exact());
         shown = 0;
         $('results').innerHTML = '';
         if (!matches.length) {
-            const R = $('results');
-            R.innerHTML = '';
-            R.append(el('p', 'msg', 'No matches.'));
+            $('results').innerHTML = '';
             $('more').hidden = true;
+            Route.report('l', rows.length ? 0 : null);   // the page says "no matches" once both databases have reported
             return
         }
         more();
+        Route.report('l', matches.length)
     }
+
+    function openRules() {
+        view('search');
+        const w = Q.value.trim();
+        if (w) startWizard(w); else needWord()
+    }
+
+    Shared.openRules = openRules;   // the "No match in the database?" button lives on the combined page (shared.js)
 
     function more() {
         shown = showMore($('results'), $('more'), matches, shown, PAGE, card)
@@ -131,7 +128,17 @@
         row('Component', r.comp);
         row('Part of speech', r.pos);
         const sn = (r.sounds || []).length ? el('div') : null;
-        if (sn) for (const [h, v] of r.sounds) sn.append(el('div', null, h ? `${h} - ${v}` : v));
+        if (sn) for (const [h, v] of r.sounds) {
+            const d = el('div'), m = LEN_RE.exec(h || '');
+            if (m) {   // "long [i]": tap to see that vowel's row in the pronunciation tables
+                const b = el('button', 'rulelink', h.trim());
+                b.type = 'button';
+                b.title = 'Show how this vowel is pronounced';
+                b.onclick = () => showLenTable(m[1].toLowerCase(), m[2].toLowerCase());
+                d.append(b, ' - ' + v)
+            } else d.textContent = h ? `${h} - ${v}` : v;
+            sn.append(d)
+        }
         row('Length', null, sn);
         const rl = r.rule ? findRule(r.rule) : null, sr = !rl && r.rule ? findSlideRule(r.rule) : null;
         if (rl || sr) {
@@ -149,166 +156,8 @@
         row('Follows rule?', null, fb);
         row('Notes', r.notes);
         c.append(dl);
-        if (YDD_ENABLED) c.append(dictBlock(r.word));
         return c
     }
-
-// ---- Yiddish Dialect Dictionary: Central and Hasidic sections, fetched on demand ----
-    const YDD_ENABLED = false;   // set to true to show the "Check Yiddish Dialect Dictionary" button on result cards
-    const YDD = 'https://yiddish-dialect-dictionary.github.io/Yiddish-Dialect-Dictionary/';
-    const YDD_WANT = {CENTRAL: 'Central', HASIDIC: 'Hasidic'};
-    const yddCache = new Map();   // word -> {url, sections} | null (not found)
-
-    (function () {
-        const st = document.createElement('style');
-        st.textContent = `
-.ydd{margin-top:12px;padding-top:10px;border-top:1px solid rgba(128,128,128,.35)}
-.ydd-btn{font:inherit;cursor:pointer}
-.ydd-msg{margin:8px 0 0;opacity:.75;font-size:.92em}
-.ydd-body{margin-top:8px}
-.ydd details{border:1px solid rgba(128,128,128,.35);border-radius:8px;margin:6px 0;padding:0 10px}
-.ydd summary{cursor:pointer;padding:8px 0;font-weight:600}
-.ydd details.ydd-empty summary{cursor:default;opacity:.55;font-weight:400;list-style:none}
-.ydd details.ydd-empty summary::-webkit-details-marker{display:none}
-.ydd .ydd-sub{margin:10px 0 2px;font-weight:600;opacity:.8}
-.ydd .ydd-p{margin:4px 0;white-space:pre-line}
-.ydd .ydd-in{padding:0 0 8px}
-.ydd .ydd-src{display:inline-block;margin-top:6px;font-size:.9em}`;
-        document.head.appendChild(st)
-    })();
-
-    // Spellings to try as the entry's address: as stored, decomposed, with the ligatures spelled out, and with them joined.
-    function yddCandidates(word) {
-        const w = (word || '').replace(/\(.*?\)/g, '').trim();
-        const out = [w, w.normalize('NFD'), w.replace(/\u05F0/g, 'וו').replace(/\u05F1/g, 'וי').replace(/\u05F2/g, 'יי'),
-            w.replace(/וו/g, '\u05F0').replace(/וי/g, '\u05F1').replace(/יי/g, '\u05F2')];
-        return [...new Set(out.filter(Boolean))]
-    }
-
-    // Walk the page in document order and flatten it into headings and text blocks (nothing from the page is inserted as HTML).
-    function yddTokens(node, out) {
-        if (node.nodeType === 3) {
-            const t = node.textContent.replace(/\s+/g, ' ').trim();
-            if (t) out.push({t: 'p', s: t});
-            return
-        }
-        if (node.nodeType !== 1) return;
-        const tag = node.tagName.toLowerCase();
-        if (/^(script|style|nav|header|footer|noscript)$/.test(tag)) return;
-        if (/^h[1-6]$/.test(tag)) {
-            out.push({t: tag, s: node.textContent.replace(/\s+/g, ' ').trim()});
-            return
-        }
-        if (node.querySelector('h1,h2,h3,h4,h5,h6,p,div,li,section,article,blockquote,table,tr')) {
-            for (const ch of node.childNodes) yddTokens(ch, out);
-            return
-        }
-        const clone = node.cloneNode(true);
-        clone.querySelectorAll('br').forEach(b => b.replaceWith('\n'));
-        const s = clone.textContent.replace(/[ \t\r\f]+/g, ' ').replace(/ ?\n ?/g, '\n').trim();
-        if (s) out.push({t: 'p', s})
-    }
-
-    function yddParse(html) {
-        const doc = new DOMParser().parseFromString(html, 'text/html'), toks = [];
-        yddTokens(doc.body, toks);
-        if (!toks.some(t => t.t === 'h2')) return null;
-        const secs = {};
-        let cur = null;
-        for (const t of toks) {
-            if (t.t === 'h2') {
-                const k = t.s.toUpperCase();
-                cur = YDD_WANT[k] ? (secs[k] = secs[k] || []) : null;
-                continue
-            }
-            if (!cur || /^Yiddish Dialect Dictionary\s*·/.test(t.s)) continue;
-            cur.push(t)
-        }
-        return Object.keys(YDD_WANT).map(k => ({name: YDD_WANT[k], items: secs[k] || []}))
-    }
-
-    async function yddLookup(word) {
-        if (yddCache.has(word)) return yddCache.get(word);
-        for (const cand of yddCandidates(word)) {
-            const url = `${YDD}entry/${encodeURIComponent(cand)}/`;
-            let res;
-            try {
-                res = await fetch(url)
-            } catch (e) {
-                throw new Error('offline')
-            }
-            if (!res.ok) continue;
-            const secs = yddParse(await res.text());
-            if (secs) {
-                const hit = {url, sections: secs};
-                yddCache.set(word, hit);
-                return hit
-            }
-        }
-        yddCache.set(word, null);
-        return null
-    }
-
-    function yddRender(box, hit) {
-        box.innerHTML = '';
-        for (const sec of hit.sections) {
-            const d = el('details'), sm = el('summary', null, sec.items.length ? sec.name : `${sec.name} — no entries`);
-            d.append(sm);
-            if (!sec.items.length) {
-                d.className = 'ydd-empty';
-                sm.addEventListener('click', e => e.preventDefault())
-            } else {
-                const inner = el('div', 'ydd-in');
-                for (const it of sec.items) {
-                    const n = el('div', it.t === 'p' ? 'ydd-p' : 'ydd-sub', it.s);
-                    n.dir = 'auto';
-                    n.lang = 'yi';
-                    inner.append(n)
-                }
-                d.append(inner)
-            }
-            box.append(d)
-        }
-        const a = el('a', 'ydd-src', 'Open this entry on the Yiddish Dialect Dictionary ↗');
-        a.href = hit.url;
-        a.target = '_blank';
-        a.rel = 'noopener';
-        box.append(a)
-    }
-
-    function dictBlock(word) {
-        const wrap = el('div', 'ydd'), btn = el('button', 'ydd-btn', 'Check Yiddish Dialect Dictionary'), body = el('div', 'ydd-body');
-        btn.type = 'button';
-        wrap.append(btn, body);
-        let done = false;
-        btn.onclick = async () => {
-            if (done) {
-                body.hidden = !body.hidden;
-                btn.textContent = body.hidden ? 'Show Yiddish Dialect Dictionary results' : 'Hide Yiddish Dialect Dictionary results';
-                return
-            }
-            btn.disabled = true;
-            body.innerHTML = '';
-            body.append(el('p', 'ydd-msg', 'Checking the dictionary…'));
-            try {
-                const hit = await yddLookup(word);
-                if (hit) {
-                    yddRender(body, hit);
-                    done = true;
-                    btn.textContent = 'Hide Yiddish Dialect Dictionary results'
-                } else {
-                    body.innerHTML = '';
-                    body.append(el('p', 'ydd-msg', 'No entry for this word in the Yiddish Dialect Dictionary.'))
-                }
-            } catch (e) {
-                body.innerHTML = '';
-                body.append(el('p', 'ydd-msg', 'Could not reach the Yiddish Dialect Dictionary. Check your connection and try again.'))
-            }
-            btn.disabled = false
-        };
-        return wrap
-    }
-
 
 // ---- Slide 2: tables and footnotes, read from the .pptx ----
     let slide = null, slideErr = '';
@@ -321,6 +170,70 @@
             fill(t, slide.intro);
             box.append(t)
         } else box.append(el('p', 'msg', slideErr ? `Could not load the explanation (${slideErr}).` : 'The explanation is not available yet. Check that guide.pptx is loading and has a “What is vowel length?” heading on its first slide.'))
+    }
+
+    // ---- Pop-up for a Length value such as "long [i]": that vowel's row from each pronunciation table ----
+    // Kept: the heading rows, the row whose Transcr. cell is [i], and the Vowel and Transcr. columns plus only the Long (or Short) columns.
+    const LEN_RE = /^\s*(short|long)\s*\[([^\]]+)\]\s*$/i;
+    const cellText = c => c.r.map(x => x.t).join('');
+
+    // Expands row/column spans into a full grid: grid[row][col] is the cell covering that spot.
+    function gridOf(rows) {
+        const g = [];
+        rows.forEach((row, ri) => {
+            g[ri] = g[ri] || [];
+            let ci = 0;
+            for (const c of row) {
+                while (g[ri][ci]) ci++;
+                for (let dr = 0; dr < c.rs; dr++) for (let dc = 0; dc < c.cs; dc++) (g[ri + dr] = g[ri + dr] || [])[ci + dc] = c;
+                ci += c.cs
+            }
+        });
+        return g
+    }
+
+    function lenTable(t, len, vow) {
+        const g = gridOf(t.rows), isLen = c => c && /^(short|long)$/i.test(cellText(c).trim());
+        const hdr = g.findIndex(r => r.some(isLen));
+        if (hdr < 0) return null;
+        const mine = g.findIndex((r, i) => {
+            const m = i > hdr && r[1] && /\[([^\]]+)\]/.exec(cellText(r[1]));
+            return m && m[1].trim().toLowerCase() === vow
+        });
+        if (mine < 0) return null;
+        const cols = g[hdr].map((c, i) => i).filter(i => i < 2 || (isLen(g[hdr][i]) && cellText(g[hdr][i]).trim().toLowerCase() === len));
+        const tb = el('table');
+        for (const ri of [...Array(hdr + 1).keys(), mine]) {
+            const tr = el('tr');
+            for (const ci of cols) {
+                const c = g[ri][ci], cell = el(c && c.h ? 'th' : 'td');
+                if (c) fill(cell, c.r);
+                tr.append(cell)
+            }
+            tb.append(tr)
+        }
+        const box = el('div');
+        if (t.cap && t.cap.length) {
+            const cp = el('p', 'cap');
+            fill(cp, t.cap);
+            box.append(cp)
+        }
+        const w = el('div', 'tw');
+        w.append(tb);
+        box.append(w);
+        return box
+    }
+
+    function showLenTable(len, vow) {
+        const box = modal(root, `Pronunciation of ${len} [${vow}]`);
+        box.classList.add('lenpop');
+        const ts = slide ? slide.tables.map(t => lenTable(t, len, vow)).filter(Boolean) : [];
+        if (!ts.length) {
+            box.append(el('p', 'msg', slide ? `No pronunciation table has a row for [${vow}].` : (slideErr ? `Could not load the tables (${slideErr}).` : 'The tables are still loading. Try again in a moment.')));
+            return
+        }
+        for (const x of ts) box.append(x);
+        box.append(el('p', 'wmut', 'Superscript numbers refer to the footnotes on the “Vowel length footnotes” reference page.'))
     }
 
     const findSlideRule = txt => Rules.findSlideRule(slide && slide.srules, txt);
@@ -505,7 +418,6 @@
     function view(v) {
         for (const b of $('tabs').querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === v);
         QBar.hide('l', v !== 'search');
-        $('helpbtn').hidden = v !== 'search';
         $('results').hidden = v !== 'search';
         $('more').hidden = v !== 'search' || shown >= matches.length;
         $('tables').hidden = v !== 'tables';
@@ -606,6 +518,21 @@
 
     let wz = null, wzOn = false;
 
+    // Where the rule finder draws itself: the box under the "try applying the rules" button on the combined page (shared.js), else the results area.
+    const wzHost = () => (Shared.wizardHost && Shared.wizardHost()) || $('results');
+
+    function wzTop() {
+        const h = wzHost();
+        if (h.scrollIntoView) h.scrollIntoView({block: 'start'})
+    }
+
+    // "Back to search": close the rule finder and show the search results again.
+    function backToSearch() {
+        wzOn = false;
+        if (Shared.closeRules) Shared.closeRules();
+        search()
+    }
+
     // Opens the rule finder for the word in the search box. The first screen asks: manual questions or semi-automated finder.
     function startWizard(word) {
         $('more').hidden = true;
@@ -623,7 +550,7 @@
         matches = [];
         shown = 0;
         $('more').hidden = true;
-        const R = $('results'), box = el('div', 'wiz');
+        const R = wzHost(), box = el('div', 'wiz');
         R.innerHTML = '';
         box.append(el('p', 'wq', 'Type a word in the search box first.'));
         box.append(el('p', 'wmut', 'The rule finder works on a word. Type a Yiddish word above, then click “No match in the database?” again.'));
@@ -655,7 +582,7 @@
     }
 
     function renderWizard() {
-        const R = $('results'), s = wz.cur, notes = s.notes || [];
+        const R = wzHost(), s = wz.cur, notes = s.notes || [];
         if (s.t === 'auto') return renderAuto();
         R.innerHTML = '';
         const box = el('div', 'wiz');
@@ -682,7 +609,7 @@
                 ['Apply the rules manually', () => wizGo({t: 'q0'})],
                 ['Use the semi-automated rule finder (only for words not from loshn-koydesh)', () => {
                     wizGo({t: 'auto'});
-                    window.scrollTo(0, 0)
+                    wzTop()
                 }]]) {
                 const b = el('button', 'wbtn', label);
                 b.type = 'button';
@@ -743,11 +670,11 @@
         }
         const bs = el('button', null, 'Back to search');
         bs.type = 'button';
-        bs.onclick = search;
+        bs.onclick = backToSearch;
         nav.append(bs);
         box.append(nav);
         R.append(box);
-        window.scrollTo(0, 0)
+        wzTop()
     }
 
 // ---- Semi-automated rule finder (only for words that are not loshn-koydesh); the engine is in rulefinder.js ----
@@ -761,7 +688,7 @@
     const afShow = r => r.srule ? showSlideRule(r.srule) : showRule(r);
 
     function renderAuto() {
-        const R = $('results'), st = wz.auto, word = wz.word;
+        const R = wzHost(), st = wz.auto, word = wz.word;
         R.innerHTML = '';
         const out = el('div', 'af');
         R.append(out);
@@ -810,7 +737,7 @@
         };
         const bs = el('button', null, 'Back to search');
         bs.type = 'button';
-        bs.onclick = search;
+        bs.onclick = backToSearch;
         nav.append(bk, bs);
         out.append(nav)
     }
@@ -1121,22 +1048,13 @@
     Q.addEventListener('input', () => {
         if (active()) search()
     });
-    // Coming back from the other tool: show results for whatever is in the box now (keep the rule finder open if the word is unchanged).
-    document.addEventListener('modeshown', e => {
-        if (e.detail === 'l' && (!wzOn || wz.word !== Q.value.trim())) search()
-    });
-    $('helpbtn').addEventListener('click', () => {
-        view('search');
-        const w = Q.value.trim();
-        if (w) startWizard(w); else needWord()
-    });
     $('more').addEventListener('click', more);
     $('refresh').addEventListener('click', () => {
         load(true);
         loadRules();
         loadSlide()
     });
-    $('vlbtn').onclick = showIntro;
+    document.querySelectorAll('.vlintro').forEach(b => b.onclick = showIntro);   // the heading above the results and the one in the listing
     load(false);
     loadSlide();
     loadRules();
