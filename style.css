@@ -1,5 +1,5 @@
 /* The page (background, title, search box, buttons) always uses the neutral palette below. Only the cards that belong to a tool
-   get a tinted palette of their own: blue for vowel length (.app-l, .src-l) and purple for the ױ vowel (.app-o, .src-o). */
+   get a tinted palette of their own: blue for vowel length (.app-l, .src-l), purple for the ױ vowel (.app-o, .src-o) and teal for the Yiddish Dialect Dictionary (.src-d). */
 :root {
     --qh: 104px;
     --bad: #a12a2a;
@@ -39,6 +39,17 @@
     --nabg: #ddd2ea
 }
 
+.src-d {
+    --bg: #d9eee9;
+    --card: #e6f4f0;
+    --ink: #10241f;
+    --mut: #4f6b64;
+    --line: #b3d6cd;
+    --acc: #15504a;
+    --na: #4a655e;
+    --nabg: #cfe6df
+}
+
 @media (prefers-color-scheme: dark) {
     :root {
         --bad: #f09a9a;
@@ -76,6 +87,17 @@
         --acc: #c7a9f0;
         --na: #a398b3;
         --nabg: #30264a
+    }
+
+    .src-d {
+        --bg: #11231f;
+        --card: #172e29;
+        --ink: #e6f0ed;
+        --mut: #9bb5ad;
+        --line: #264740;
+        --acc: #8fd6c6;
+        --na: #a0bab2;
+        --nabg: #1f3a34
     }
 }
 
@@ -316,6 +338,16 @@ html[data-view=ref] .app h1 {
 
 #ddwrap {
     padding-bottom: 24px
+}
+
+/* The Yiddish Dialect Dictionary results: a card in the teal palette, like the other two tools' cards. */
+.ydd.src-d {
+    background: var(--card);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin: 12px 0 0
 }
 
 .nm-g2 summary {
