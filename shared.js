@@ -413,7 +413,9 @@ Shared.dictBlock = (() => {
         site.target = '_blank';
         site.rel = 'noopener';
         credit.append(site);
-        wrap.append(btn, body, credit);
+        // Scope note: the entry pages also hold other regions (e.g. Israel), which are not shown here.
+        const note = el('p', 'ydd-credit', 'Only data labeled Central, Hasidic, or Southeastern Yiddish is shown here. An entry may have other data on the Yiddish Dialect Dictionary itself.');
+        wrap.append(btn, body, note, credit);
         let done = false;
         btn.onclick = async () => {
             if (done) {
