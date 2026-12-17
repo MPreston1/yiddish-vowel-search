@@ -260,7 +260,8 @@ Shared.dictBlock = (() => {
     function yddParse(html) {
         const doc = new DOMParser().parseFromString(html, 'text/html'), toks = [];
         yddTokens(doc.body, toks);
-        if (!toks.some(t => t.t === 'h2')) return null;
+        // An entry that only has other regions (e.g. just ISRAEL) has no Central/Hasidic/Southeastern heading at all, but it is still a real entry.
+        if (!toks.some(t => /^h[1-3]$/.test(t.t))) return null;
         const secs = {};
         let cur = null;
         for (const t of toks) {
