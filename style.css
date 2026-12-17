@@ -1,9 +1,8 @@
+/* The page (background, title, search box, buttons) always uses the neutral palette below. Only the cards that belong to a tool
+   get a tinted palette of their own: blue for vowel length (.app-l, .src-l) and purple for the ױ vowel (.app-o, .src-o). */
 :root {
-    --modeh: 56px;
-    --bad: #a12a2a
-}
-
-html[data-mode=l] {
+    --qh: 104px;
+    --bad: #a12a2a;
     --bg: #eceff3;
     --card: #fff;
     --ink: #16202b;
@@ -18,27 +17,31 @@ html[data-mode=l] {
     --nabg: #e6e9ed
 }
 
-html[data-mode=o] {
-    --bg: #efecf3;
-    --card: #fff;
+.app-l, .src-l {
+    --bg: #dce9f6;
+    --card: #e9f2fb;
+    --ink: #12202e;
+    --mut: #50657a;
+    --line: #b9d0e6;
+    --acc: #16324f;
+    --na: #4d6177;
+    --nabg: #d3e2f1
+}
+
+.app-o, .src-o {
+    --bg: #e6dcf2;
+    --card: #f0e9f8;
     --ink: #1c1726;
     --mut: #675f75;
-    --line: #dad4e3;
+    --line: #cdbfe0;
     --acc: #4a2a73;
-    --ok: #1f7a4d;
-    --okbg: #e0f2e8;
-    --warn: #9a5200;
-    --warnbg: #fdeccf;
     --na: #675f75;
-    --nabg: #e9e5ef
+    --nabg: #ddd2ea
 }
 
 @media (prefers-color-scheme: dark) {
     :root {
-        --bad: #f09a9a
-    }
-
-    html[data-mode=l] {
+        --bad: #f09a9a;
         --bg: #10151b;
         --card: #192029;
         --ink: #e8edf2;
@@ -53,19 +56,26 @@ html[data-mode=o] {
         --nabg: #242d37
     }
 
-    html[data-mode=o] {
-        --bg: #131018;
-        --card: #1d1925;
+    .app-l, .src-l {
+        --bg: #142233;
+        --card: #1a2b3f;
+        --ink: #e8edf2;
+        --mut: #9db0c3;
+        --line: #2b4058;
+        --acc: #9cc2ee;
+        --na: #a3b6c8;
+        --nabg: #223548
+    }
+
+    .app-o, .src-o {
+        --bg: #1d1730;
+        --card: #261d3a;
         --ink: #ece8f2;
         --mut: #a398b3;
-        --line: #2f2839;
+        --line: #3b2f55;
         --acc: #c7a9f0;
-        --ok: #7fd3a3;
-        --okbg: #17372a;
-        --warn: #f1b266;
-        --warnbg: #3d2a10;
         --na: #a398b3;
-        --nabg: #272031
+        --nabg: #30264a
     }
 }
 
@@ -106,69 +116,26 @@ button {
     cursor: pointer
 }
 
-/* ---- mode switch ---- */
-html[data-mode=l] #app-o, html[data-mode=o] #app-l {
-    display: none
-}
-
-#modebar {
-    position: sticky;
-    top: env(safe-area-inset-top, 0px);
-    z-index: 4;
-    height: var(--modeh);
-    padding: 8px 16px 6px;
-    background: var(--bg)
-}
-
-#modebar .in {
-    max-width: 680px;
-    margin: 0 auto;
-    height: 100%;
-    display: flex;
-    border: 2px solid var(--acc);
-    border-radius: 12px;
-    overflow: hidden;
-    background: var(--card)
-}
-
-#modebar button {
-    flex: 1;
-    border: 0;
-    background: none;
-    color: var(--acc);
-    font-size: 15px;
-    font-weight: 600;
-    padding: 0 8px
-}
-
-#modebar button + button {
-    border-left: 2px solid var(--acc)
-}
-
-html[data-mode=l] #mode-l, html[data-mode=o] #mode-o {
-    background: var(--acc);
-    color: var(--card)
-}
-
-@media (max-width: 520px) {
-    #modebar {
-        padding: 8px 8px 6px
-    }
-}
-
 /* ---- shared by both apps ---- */
+.app-l, .app-o {
+    color: var(--ink)
+}
+
 .app {
+    scroll-margin-top: calc(var(--qh) + env(safe-area-inset-top, 0px));
     max-width: 680px;
     margin: 0 auto;
     padding: 16px
 }
 
+/* The data counts, sources and reference links live in the listing under the search box (#refs), so each tool's own header (status line and tabs) stays hidden. */
 .app header {
-    position: sticky;
-    top: calc(var(--modeh) + env(safe-area-inset-top, 0px));
-    background: var(--bg);
-    padding: 12px 0 10px;
-    z-index: 2
+    display: none
+}
+
+/* A reference page is chosen in the listing; it needs no title of its own. */
+html[data-view=ref] .app h1 {
+    display: none
 }
 
 .app h1 {
@@ -178,7 +145,7 @@ html[data-mode=l] #mode-l, html[data-mode=o] #mode-o {
     color: var(--acc)
 }
 
-.app input {
+.app input, #qwrap input {
     width: 100%;
     font: inherit;
     font-size: 20px;
@@ -189,7 +156,7 @@ html[data-mode=l] #mode-l, html[data-mode=o] #mode-o {
     color: var(--ink)
 }
 
-.app input:focus {
+.app input:focus, #qwrap input:focus {
     outline: none;
     border-color: var(--acc)
 }
@@ -224,8 +191,220 @@ html[data-mode=l] #mode-l, html[data-mode=o] #mode-o {
     color: var(--card)
 }
 
-.app input.yid-on {
+.app input.yid-on, #qwrap input.yid-on {
     border-color: var(--acc)
+}
+
+/* ---- search box, no-match block and reference links (above the tools) ---- */
+#top, #nomatch, #refs, #ddwrap {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 0 16px
+}
+
+.toptitle {
+    font-size: 19px;
+    line-height: 1.3;
+    margin: 0;
+    padding-top: 16px;
+    color: var(--acc)
+}
+
+.toptitle button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0
+}
+
+/* The search box stays at the top of the screen while the results scroll. */
+#qwrap {
+    position: sticky;
+    top: env(safe-area-inset-top, 0px);
+    z-index: 4;
+    height: var(--qh);
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 8px 16px;
+    background: var(--bg)
+}
+
+#qwrap {
+    display: flex;
+    flex-direction: column;
+    gap: 4px
+}
+
+#qwrap .qrow {
+    flex: 1;
+    min-height: 0
+}
+
+#qwrap .exact {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    color: var(--mut);
+    cursor: pointer
+}
+
+#qwrap .exact input {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    margin: 0;
+    accent-color: var(--acc)
+}
+
+.pk-q {
+    margin: 4px 0 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--mut)
+}
+
+.pk-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px
+}
+
+.pk-ref[aria-pressed=true] {
+    background: var(--acc);
+    border-color: var(--acc);
+    color: var(--card)
+}
+
+.pk-ref {
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--acc);
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 600
+}
+
+#nomatch {
+    padding-bottom: 8px
+}
+
+#nomatch .nm-wiz {
+    margin-top: 8px;
+    scroll-margin-top: calc(var(--qh) + env(safe-area-inset-top, 0px) + 8px)
+}
+
+#nomatch .nm-h {
+    margin: 12px 0 0;
+    font-size: 16px;
+    line-height: 1.3;
+    color: var(--ink)
+}
+
+/* The Group 2 explanation: a folded section styled like the buttons around it, in the purple palette of the ױ tool. */
+.nm-g2 {
+    margin-top: 8px;
+    padding: 0 12px;
+    border: 1px solid var(--acc);
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--ink)
+}
+
+#ddwrap {
+    padding-bottom: 24px
+}
+
+.nm-g2 summary {
+    display: block;
+    list-style: none;
+    text-align: center;
+    padding: 9px 0;
+    cursor: pointer;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--acc)
+}
+
+.nm-g2 summary::-webkit-details-marker {
+    display: none
+}
+
+.nm-g2 summary::after {
+    content: ' ▾'
+}
+
+.nm-g2[open] summary::after {
+    content: ' ▴'
+}
+
+.nm-g2 .card {
+    margin: 0;
+    padding: 0 0 8px;
+    border: 0;
+    background: none
+}
+
+/* The listing: one card per tool with its data, source and reference pages. */
+#refs summary {
+    cursor: pointer;
+    padding: 4px 0 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--mut)
+}
+
+.src {
+    color: var(--ink)
+}
+
+.src h2 {
+    margin: 0 0 8px;
+    font-size: 16px;
+    line-height: 1.3;
+    color: var(--acc)
+}
+
+.src dl {
+    margin: 0;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 8px 14px
+}
+
+.src dt {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--mut)
+}
+
+.src dd {
+    margin: 0;
+    font-size: 14px
+}
+
+.src .status {
+    margin-top: 0;
+    justify-content: flex-start;
+    gap: 12px
+}
+
+.src a {
+    color: var(--acc)
+}
+
+@media (max-width: 460px) {
+    .src dl {
+        grid-template-columns: 1fr;
+        gap: 2px
+    }
+
+    .src dd {
+        margin-bottom: 8px
+    }
 }
 
 /* ---- keyboard layout viewer ---- */
@@ -1019,4 +1198,29 @@ button.wbtn {
 
 .af label.pq {
     margin: 6px 0
+}
+
+.modal .tw:last-of-type {
+    margin-bottom: 8px
+}
+
+/* the Length pop-up shrinks to fit its tables */
+.modal.lenpop {
+    width: auto;
+    max-width: 100%
+}
+
+.lenpop table {
+    width: auto
+}
+
+.lenpop th, .lenpop td {
+    padding: 6px 12px;
+    white-space: nowrap
+}
+
+/* the note under the tables wraps to the tables' width instead of widening the pop-up */
+.lenpop > .wmut {
+    width: 0;
+    min-width: 100%
 }
