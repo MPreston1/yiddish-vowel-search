@@ -218,7 +218,8 @@ Shared.dictBlock = (() => {
 .ydd .ydd-src{display:inline-block;margin-top:6px;font-size:.9em}
 .ydd .ydd-ent{margin-top:16px}
 .ydd .ydd-hd{font-weight:700;margin:0 0 2px}
-.ydd .ydd-credit{margin:8px 0 0;font-size:.9em;opacity:.8}
+.ydd .ydd-credit{margin:8px 0 0;font-size:12px;color:var(--mut)}
+.ydd .ydd-credit a{color:var(--acc)}
 .ydd .ydd-hw{font-size:1.1em}
 .ydd .ydd-gl{font-weight:400;opacity:.8}`;
         document.head.appendChild(st)
