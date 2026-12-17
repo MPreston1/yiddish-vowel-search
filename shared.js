@@ -208,7 +208,7 @@ Shared.dictBlock = (() => {
 .ydd{margin-top:0}
 .ydd-msg{margin:8px 0 0;opacity:.75;font-size:.92em}
 .ydd-body{margin-top:8px}
-.ydd details{border:1px solid rgba(128,128,128,.35);border-radius:8px;margin:6px 0;padding:0 10px}
+.ydd details{border:1px solid var(--line);border-radius:8px;margin:6px 0;padding:0 10px}
 .ydd summary{cursor:pointer;padding:8px 0;font-weight:600}
 .ydd details.ydd-empty summary{cursor:default;opacity:.55;font-weight:400;list-style:none}
 .ydd details.ydd-empty summary::-webkit-details-marker{display:none}
@@ -218,6 +218,7 @@ Shared.dictBlock = (() => {
 .ydd .ydd-src{display:inline-block;margin-top:6px;font-size:.9em}
 .ydd .ydd-ent{margin-top:16px}
 .ydd .ydd-hd{font-weight:700;margin:0 0 2px}
+.ydd .ydd-title{margin:0 0 4px;font-size:16px;line-height:1.3;color:var(--acc)}
 .ydd .ydd-credit{margin:8px 0 0;font-size:12px;color:var(--mut)}
 .ydd .ydd-credit a{color:var(--acc)}
 .ydd .ydd-hw{font-size:1.1em}
@@ -405,43 +406,35 @@ Shared.dictBlock = (() => {
     }
 
     function dictBlock(word) {
-        const wrap = el('div', 'ydd'), btn = el('button', 'ydd-btn helpbtn', 'Check Yiddish Dialect Dictionary'), body = el('div', 'ydd-body');
-        btn.type = 'button';
-        // Credit line: sits under the button, and under the data once the data is shown.
-        const credit = el('p', 'ydd-credit', 'The Yiddish Dialect Dictionary was created and is maintained by Leyzer Burko. '), site = el('a', null, 'Visit its website ↗');
-        site.href = YDD;
-        site.target = '_blank';
-        site.rel = 'noopener';
-        credit.append(site);
-        // Scope note: the entry pages also hold other regions (e.g. Israel), which are not shown here.
-        const note = el('p', 'ydd-credit', 'Only data labeled Central, Hasidic, or Southeastern Yiddish is shown here. An entry may have other data on the Yiddish Dialect Dictionary itself.');
-        wrap.append(btn, body, note, credit);
-        let done = false;
-        btn.onclick = async () => {
-            if (done) {
-                body.hidden = !body.hidden;
-                btn.textContent = body.hidden ? 'Show Yiddish Dialect Dictionary data' : 'Hide Yiddish Dialect Dictionary data';
-                return
-            }
-            btn.disabled = true;
+        const wrap = el('div', 'ydd src-d'), head = el('h2', 'ydd-title', 'Yiddish Dialect Dictionary'), body = el('div', 'ydd-body');
+        // Short scope note: the entry pages also hold other regions (e.g. Israel), which are not shown here. The full credit is in the card at the top.
+        const note = el('p', 'ydd-credit', 'Showing Central, Hasidic, and Southeastern data only.');
+        wrap.append(head, body, note);
+
+        // Runs by itself once the word has stood still for a moment (so typing does not fetch on every keystroke).
+        async function run() {
             body.innerHTML = '';
             body.append(el('p', 'ydd-msg', 'Checking the dictionary…'));
             try {
                 const hit = await yddLookup(word);
-                if (hit) {
-                    yddRender(body, hit);
-                    done = true;
-                    btn.textContent = 'Hide Yiddish Dialect Dictionary data'
-                } else {
+                if (hit) yddRender(body, hit);
+                else {
                     body.innerHTML = '';
                     body.append(el('p', 'ydd-msg', 'No entry for this word in the Yiddish Dialect Dictionary.'))
                 }
             } catch (e) {
                 body.innerHTML = '';
-                body.append(el('p', 'ydd-msg', 'Could not reach the Yiddish Dialect Dictionary. Check your connection and try again.'))
+                const retry = el('button', 'ydd-btn helpbtn', 'Try again');
+                retry.type = 'button';
+                retry.onclick = run;
+                body.append(el('p', 'ydd-msg', 'Could not reach the Yiddish Dialect Dictionary. Check your connection and try again.'), retry)
             }
-            btn.disabled = false
-        };
+        }
+
+        body.append(el('p', 'ydd-msg', 'Checking the dictionary…'));
+        setTimeout(() => {
+            if (wrap.isConnected) run()   // skip it if the word has already changed and this block was replaced
+        }, 500);
         return wrap
     }
 
@@ -804,7 +797,7 @@ const Route = (() => {
             return
         }
         box.append(el('h2', 'nm-h', 'No match in the database?'));
-        const rb = el('button', 'helpbtn', 'Click here to try applying the rules for vowel length');
+        const rb = el('button', 'helpbtn src-l', 'Click here to try applying the rules for vowel length');   // src-l: the blue of the vowel-length tool
         rb.type = 'button';
         wizEl = el('div', 'nm-wiz src-l');   // the rule finder opens here, right under its button, in the vowel-length colors
         wizEl.hidden = true;
