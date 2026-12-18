@@ -406,7 +406,7 @@ Shared.dictBlock = (() => {
                     try {
                         const e = await yddFetchEntry(f.url);
                         inner.innerHTML = '';
-                        if (e) yddRender(inner, {entries: [{...e, hw: f.hw, gl: f.gl}]});
+                        if (e) yddRender(inner, {entries: [{...e, hw: f.hw, gl: f.gl}]}, false);
                         else inner.append(el('p', 'ydd-msg', 'This entry could not be read.'))
                     } catch (err) {
                         loaded = false;   // offline: opening it again tries again
@@ -426,12 +426,14 @@ Shared.dictBlock = (() => {
         add()
     }
 
-    function yddRender(box, hit) {
+    // Each entry is headed with its name (and gloss), so it is clear what is being listed and homographs can be told apart.
+    // headed = false leaves the heading out where the entry's name is already shown (the opened items of the other-entries list).
+    function yddRender(box, hit, headed = true) {
         box.innerHTML = '';
         const many = hit.entries.length > 1;
         for (const e of hit.entries) {
             const host = many ? el('div', 'ydd-ent') : box;
-            if (many) {   // homographs: say which entry is which
+            if (headed) {
                 const h = el('div', 'ydd-hd'), w = el('span', 'ydd-hw', e.hw);
                 w.dir = 'rtl';
                 w.lang = 'yi';
@@ -441,9 +443,9 @@ Shared.dictBlock = (() => {
                     g.dir = 'ltr';
                     h.append(g)
                 }
-                host.append(h);
-                box.append(host)
+                host.append(h)
             }
+            if (many) box.append(host);
             for (const sec of e.sections) {
                 const d = el('details'), sm = el('summary', null, sec.items.length ? sec.name : `${sec.name} — no entries`);
                 d.append(sm);
@@ -895,10 +897,11 @@ const Route = (() => {
         const dict = !ref && !!q && !/[a-z]/i.test(q);
         dd.hidden = !dict;
         if (dict) {
-            if (ddBuilt !== q) {
+            const ddKey = q + '|' + (QBar.exact() ? 1 : 0);   // rebuilt when "Exact matches only" changes too, since that decides whether other entries are listed
+            if (ddBuilt !== ddKey) {
                 dd.textContent = '';
                 dd.append(Shared.dictBlock(q));
-                ddBuilt = q
+                ddBuilt = ddKey
             }
         } else ddBuilt = '';
         if (ref || !q) {
