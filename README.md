@@ -4,7 +4,7 @@ A small, installable web app (PWA) with two tools for looking up how Yiddish vow
 
 - **Vowel Length Identifier for Central and Southeastern Yiddish Dialects.** Search a Yiddish word and see its vowel length, associated rule, and notes. If the word is not in the database, a guided "find the rule" wizard and (for non-loshn-koydesh words) a semi-automated rule finder help you work out which rule applies.
 - **Pronunciation of ױ by Yiddish Dialect.** Search words containing the ױ (*oy*) vowel and see how they are pronounced in Klal (Standard), NEY (Northeastern), CY (Central) and SEY (Southeastern) Yiddish. Browse the dialect groups and the minimal pairs.
-- **Yiddish Dialect Dictionary lookup.** Under the results of every search (whether or not either tool found a match), the app checks the [Yiddish Dialect Dictionary](https://yiddish-dialect-dictionary.github.io/Yiddish-Dialect-Dictionary/) for the same word and shows its Central, Hasidic and Southeastern Yiddish data.
+- **Yiddish Dialect Dictionary lookup.** Under the results of every search (whether or not either tool found a match), the app checks the [Yiddish Dialect Dictionary](https://yiddish-dialect-dictionary.github.io/Yiddish-Dialect-Dictionary/) for the same word and shows its Central, Hasidic, Northeastern and Southeastern Yiddish data.
 
 One search box serves everything: typing a word searches both vowel databases and shows whichever has matches.
 
@@ -49,7 +49,7 @@ The app reads the approved copies in `data/` first and falls back to the live Go
 
 Unlike the vowel data, the dictionary is not bundled with the app and there is no local copy in `data/`. When a word is searched, the app waits half a second, then looks the word up on the dictionary's website and shows the entry in its own card (teal, to set it apart from the blue vowel-length and purple ױ cards).
 
-- Only the sections labeled Central, Hasidic and Southeastern Yiddish are shown. An entry may have other data (for example Israel) that appears only on the dictionary itself, and an entry with none of the three shows them as "no entries".
+- Only the sections labeled Central, Hasidic, Northeastern and Southeastern Yiddish are shown. An entry may have other data (for example Israel) that appears only on the dictionary itself, and an entry with none of the four shows them as "no entries".
 - The entry for exactly the searched word is shown first: the word must be spelled as in the dictionary, including diacritics. The ligatures װ, ױ and ײ are treated as וו, וי and יי. Homographs that the dictionary numbers (שול 1, שול 2) are all shown.
 - Below it, "Other entries containing …" lists headwords that merely contain the searched word (prefix matches first, 15 at a time). Each opens to show its dialect data, which is fetched when it is first opened. Only the Yiddish headword is searched, not the English glosses, and words of fewer than two letters are not matched this way.
 - The dictionary's search index is cached in the browser for a week, so the first search of a session may be slower. Entry pages are fetched when a word is searched and are remembered only until the page is closed, so this part needs a connection.

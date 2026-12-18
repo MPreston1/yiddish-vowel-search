@@ -199,7 +199,7 @@ const Shared = (() => {
 Shared.dictBlock = (() => {
     const {el} = Shared;
     const YDD = 'https://yiddish-dialect-dictionary.github.io/Yiddish-Dialect-Dictionary/';
-    const YDD_WANT = {CENTRAL: 'Central', HASIDIC: 'Hasidic', SOUTHEASTERN: 'Southeastern'};
+    const YDD_WANT = {CENTRAL: 'Central', HASIDIC: 'Hasidic', NORTHEASTERN: 'Northeastern', SOUTHEASTERN: 'Southeastern'};
     const yddCache = new Map();   // word -> {url, sections} | null (not found)
 
     (function () {
@@ -467,7 +467,7 @@ Shared.dictBlock = (() => {
                 host.append(d)
             }
             if (e.sections.every(sec => !sec.items.length))
-                host.append(el('p', 'ydd-msg', 'This entry has no Central, Hasidic, or Southeastern data. It may have other data, or a cross-reference to another entry, on the Yiddish Dialect Dictionary itself.'));
+                host.append(el('p', 'ydd-msg', 'This entry has no Central, Hasidic, Northeastern, or Southeastern data. It may have other data, or a cross-reference to another entry, on the Yiddish Dialect Dictionary itself.'));
             const a = el('a', 'ydd-src', 'Open this entry on the Yiddish Dialect Dictionary ↗');
             a.href = e.url;
             a.target = '_blank';
@@ -479,7 +479,7 @@ Shared.dictBlock = (() => {
     function dictBlock(word) {
         const wrap = el('div', 'ydd src-d'), head = el('h2', 'ydd-title', 'Yiddish Dialect Dictionary'), body = el('div', 'ydd-body');
         // Short scope note: the entry pages also hold other regions (e.g. Israel), which are not shown here. The full credit is in the card at the top.
-        const note = el('p', 'ydd-credit', 'Showing Central, Hasidic, and Southeastern data only.');
+        const note = el('p', 'ydd-credit', 'Showing Central, Hasidic, Northeastern, and Southeastern data only.');
         wrap.append(head, body, note);
 
         // Runs by itself once the word has stood still for a moment (so typing does not fetch on every keystroke).

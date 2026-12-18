@@ -74,6 +74,9 @@
     const gl = c => (c || '').replace(/^G(?=\d)/i, '');
     const gk = c => (c || '').trim().replace(/^G(?=\d)/i, '').toLowerCase();
     const ruleFor = code => gk(code) ? rules.find(r => gk(r.code) === gk(code)) : null;
+    // The code of the general "cholam" group in the Rules tab: the one the "likely Group 2" notice describes.
+    // (A reference in a rule's text such as "as Group 1a" names its code in full and needs no constant.)
+    const G2 = '2a';
 
     // A dialect value such as "as Group 1" is replaced by what that group's rule says for the same dialect.
     const REF = /\b(?:the\s+)?(?:same\s+)?as\s+(?:in\s+)?groups?\s+G?(\d+[a-z]*)/i;
@@ -102,8 +105,8 @@
             } else o[p[0]] = v
         });
         for (const k of Object.keys(o)) o[k] = resolveRef(o[k], k, depth);
-        // "see other groups" in CY or SEY means the same pronunciation as Klal (as in Groups 2r-ev and 2r-part).
-        if (o.Klal) for (const k of ['CY', 'SEY']) if (o[k]) o[k] = o[k].replace(/\bsee other groups?\b/i, o.Klal);
+        // "same as Klal" (or "as Klal") in any other dialect means the same pronunciation as this rule's Klal value (as in Group 2c).
+        if (o.Klal) for (const k of Object.keys(o)) if (k !== 'Klal') o[k] = o[k].replace(/\b(?:the\s+)?(?:same\s+)?as\s+Klal\b/i, o.Klal);
         return o
     }
 
@@ -181,7 +184,7 @@
     }
 
     function group2Card(R) {
-        const r = ruleFor('2'), c = el('article', 'card');
+        const r = ruleFor(G2), c = el('article', 'card');
         c.append(el('div', 'gt', 'Not in the lists'));
         c.append(el('p', null, 'Group 1 is close to exhaustive and Groups 4 and 5 are small, so a word with וי that is in none of them most likely follows Group 2.'));
         const b = el('button', 'rulelink', r.name);
@@ -366,7 +369,7 @@
         search()
     });
     // The "Not in the lists" explanation, for the no-match block on the combined page: returns a function that draws it into a container (null until the rules are loaded).
-    Shared.group2 = () => ruleFor('2') ? host => group2Card(host) : null;
+    Shared.group2 = () => ruleFor(G2) ? host => group2Card(host) : null;
     $('more').onclick = more;
     $('refresh').onclick = () => load(true);
 
