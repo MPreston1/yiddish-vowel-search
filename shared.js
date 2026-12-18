@@ -222,7 +222,9 @@ Shared.dictBlock = (() => {
 .ydd .ydd-credit{margin:8px 0 0;font-size:12px;color:var(--mut)}
 .ydd .ydd-credit a{color:var(--acc)}
 .ydd .ydd-hw{font-size:1.1em}
-.ydd .ydd-gl{font-weight:400;opacity:.8}`;
+.ydd .ydd-gl{font-weight:400;opacity:.8}
+.ydd .ydd-oth{margin:16px 0 4px;font-weight:700}
+.ydd .ydd-more{margin-top:8px}`;
         document.head.appendChild(st)
     })();
 
@@ -360,6 +362,70 @@ Shared.dictBlock = (() => {
         return hit
     }
 
+    // Headwords that merely contain the word (the exact entries are left out). Prefix matches come first, then shorter words.
+    // Marks are compared as in the exact lookup (so פּ and פֿ differ); ligatures and diacritic-free letters are not folded further.
+    const YDD_MARKS = /[\u0591-\u05C7]/g;
+    async function yddPartial(word) {
+        const rows = await yddLoadIndex();
+        const q = yddCanon((word || '').replace(/\(.*?\)/g, ''));
+        if (!rows || q.replace(YDD_MARKS, '').length < 2) return [];
+        const exact = new Set(yddCandidates(word).map(yddCanon)), out = [];
+        for (const [hw, gl, url] of rows) {
+            const h = hw.trim(), m = /^(.*\S)\s+(\d+|[IVX]+)$/.exec(h), base = yddCanon(m ? m[1] : h);
+            if (!url || exact.has(base) || !base.includes(q)) continue;
+            out.push({hw: h, gl, url: new URL(url, YDD_ORIGIN).href, rank: base.startsWith(q) ? 0 : 1, len: base.length})
+        }
+        return out.sort((a, b) => a.rank - b.rank || a.len - b.len || a.hw.localeCompare(b.hw))
+    }
+
+    // The list of other entries: each opens like a section and fetches its dialect data only when first opened.
+    function yddRenderPartial(box, list, word) {
+        const PAGE = 15;
+        box.append(el('div', 'ydd-oth', `Other entries containing “${word}” (${list.length})`));
+        const host = el('div'), more = el('button', 'ydd-more helpbtn', '');
+        more.type = 'button';
+        let shown = 0;
+
+        function add() {
+            for (const f of list.slice(shown, shown + PAGE)) {
+                const d = el('details'), sm = el('summary'), w = el('span', 'ydd-hw', f.hw), inner = el('div', 'ydd-in');
+                w.dir = 'rtl';
+                w.lang = 'yi';
+                sm.append(w);
+                if (f.gl) {
+                    const g = el('span', 'ydd-gl', ' — ' + f.gl);
+                    g.dir = 'ltr';
+                    sm.append(g)
+                }
+                d.append(sm, inner);
+                let loaded = false;
+                d.addEventListener('toggle', async () => {
+                    if (!d.open || loaded) return;
+                    loaded = true;
+                    inner.append(el('p', 'ydd-msg', 'Loading…'));
+                    try {
+                        const e = await yddFetchEntry(f.url);
+                        inner.innerHTML = '';
+                        if (e) yddRender(inner, {entries: [{...e, hw: f.hw, gl: f.gl}]});
+                        else inner.append(el('p', 'ydd-msg', 'This entry could not be read.'))
+                    } catch (err) {
+                        loaded = false;   // offline: opening it again tries again
+                        inner.innerHTML = '';
+                        inner.append(el('p', 'ydd-msg', 'Could not reach the Yiddish Dialect Dictionary.'))
+                    }
+                });
+                host.append(d)
+            }
+            shown = Math.min(list.length, shown + PAGE);
+            more.hidden = shown >= list.length;
+            more.textContent = `Show more (${list.length - shown} left)`
+        }
+
+        more.onclick = add;
+        box.append(host, more);
+        add()
+    }
+
     function yddRender(box, hit) {
         box.innerHTML = '';
         const many = hit.entries.length > 1;
@@ -417,11 +483,12 @@ Shared.dictBlock = (() => {
             body.append(el('p', 'ydd-msg', 'Checking the dictionary…'));
             try {
                 const hit = await yddLookup(word);
+                const exactOnly = document.getElementById('exact');   // the search box's "Exact matches only" box also governs this list
+                const part = exactOnly && exactOnly.checked ? [] : await yddPartial(word);
+                body.innerHTML = '';
                 if (hit) yddRender(body, hit);
-                else {
-                    body.innerHTML = '';
-                    body.append(el('p', 'ydd-msg', 'No entry for this word in the Yiddish Dialect Dictionary.'))
-                }
+                else body.append(el('p', 'ydd-msg', part.length ? 'No entry for exactly this word in the Yiddish Dialect Dictionary.' : 'No entry for this word in the Yiddish Dialect Dictionary.'));
+                if (part.length) yddRenderPartial(body, part, word)
             } catch (e) {
                 body.innerHTML = '';
                 const retry = el('button', 'ydd-btn helpbtn', 'Try again');

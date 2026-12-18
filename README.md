@@ -50,9 +50,10 @@ The app reads the approved copies in `data/` first and falls back to the live Go
 Unlike the vowel data, the dictionary is not bundled with the app and there is no local copy in `data/`. When a word is searched, the app waits half a second, then looks the word up on the dictionary's website and shows the entry in its own card (teal, to set it apart from the blue vowel-length and purple ױ cards).
 
 - Only the sections labeled Central, Hasidic and Southeastern Yiddish are shown. An entry may have other data (for example Israel) that appears only on the dictionary itself, and an entry with none of the three shows them as "no entries".
-- Only exact matches are returned: the word must be spelled as in the dictionary, including diacritics. The ligatures װ, ױ and ײ are treated as וו, וי and יי. Homographs that the dictionary numbers (שול 1, שול 2) are all shown.
+- The entry for exactly the searched word is shown first: the word must be spelled as in the dictionary, including diacritics. The ligatures װ, ױ and ײ are treated as וו, וי and יי. Homographs that the dictionary numbers (שול 1, שול 2) are all shown.
+- Below it, "Other entries containing …" lists headwords that merely contain the searched word (prefix matches first, 15 at a time). Each opens to show its dialect data, which is fetched when it is first opened. Only the Yiddish headword is searched, not the English glosses, and words of fewer than two letters are not matched this way.
 - The dictionary's search index is cached in the browser for a week, so the first search of a session may be slower. Entry pages are fetched when a word is searched and are remembered only until the page is closed, so this part needs a connection.
-- The "Exact matches only" checkbox applies to the vowel searches only. The dictionary lookup is always exact.
+- The "Exact matches only" checkbox also turns off the "Other entries containing …" list.
 
 ## Running locally
 
@@ -68,7 +69,7 @@ Then open <http://localhost:8000>.
 
 - Yiddish Vowel Search was created by Max Preston.
 - The vowel-length tool is based on the [“L.O.K.SH.N Guide to Vowel Length”](https://docs.google.com/presentation/d/1OzduSlGXEnK3ZCFV1P83UKeNwms5MjKgagxxe6kpKZY/edit) and the [“Companion Database for the L.O.K.SH.N Guide to Vowel Length,”](https://docs.google.com/spreadsheets/d/1Vip_J4QjpMBorfov15jmbXouSXQMAmMXT0EbYsYfPkc/edit?gid=671156978#gid=671156978) both compiled by Arun (Arele) Schaechter Viswanath.
-- The ױ tool is based on [“Oy!”: a self-directed guide to the ױ vowel for dialect-aspirers](https://www.facebook.com/arun.avrum.viswanath/posts/pfbid0uQkRvTzjkXD2cPCEdBobP9nGxVMJNLaASXHVRKxkZYy59v4NMNE6BRaDEBWxb92El) and the underlying database, both compiled by Arele Schaechter Viswanath.
+- The ױ tool is based on [“Oy!”: a self-directed guide to the ױ vowel for dialect-aspirers](https://docs.google.com/presentation/d/1Oj3ry10e0E_lNRPWfToCeocUob9Aoylp-PPftKKOSDU/) and the underlying database, both compiled by Arele Schaechter Viswanath.
 - The dictionary lookup shows data from the [Yiddish Dialect Dictionary](https://yiddish-dialect-dictionary.github.io/Yiddish-Dialect-Dictionary/), created and maintained by Leyzer Burko.
 - The Yiddish keyboard layout used for Yiddish typing mode is based on the [Yiddish Klal keyboard layout](https://github.com/ibleaman/Yiddish-Klal) created by Isaac L. Bleaman.
 - Place-name references link to the YIVO [Yiddishland topography](https://yivo.org/yiddishland-topo).
