@@ -1,3 +1,9 @@
+// ---- settings you can change ----
+// When the Yiddish Dialect Dictionary index has no entry for the word, should the app still try the word as an entry address on the YDD site?
+//   'no-index'    : only when the index itself could not be loaded (default)
+//   'two-letters' : also when the index loaded but has no match, as long as the word has 2 or more letters
+const YDD_GUESS_MODE = 'no-index';
+
 // ---- shared helpers ----
 function kv(name) {
     const open = () => new Promise((res, rej) => {
@@ -202,32 +208,6 @@ Shared.dictBlock = (() => {
     const YDD_WANT = {CENTRAL: 'Central', HASIDIC: 'Hasidic', NORTHEASTERN: 'Northeastern', SOUTHEASTERN: 'Southeastern'};
     const yddCache = new Map();   // word -> {url, sections} | null (not found)
 
-    (function () {
-        const st = document.createElement('style');
-        st.textContent = `
-.ydd{margin-top:0}
-.ydd-msg{margin:8px 0 0;opacity:.75;font-size:.92em}
-.ydd-body{margin-top:8px}
-.ydd details{border:1px solid var(--line);border-radius:8px;margin:6px 0;padding:0 10px}
-.ydd summary{cursor:pointer;padding:8px 0;font-weight:600}
-.ydd details.ydd-empty summary{cursor:default;opacity:.55;font-weight:400;list-style:none}
-.ydd details.ydd-empty summary::-webkit-details-marker{display:none}
-.ydd .ydd-sub{margin:10px 0 2px;font-weight:600;opacity:.8}
-.ydd .ydd-p{margin:4px 0;white-space:pre-line}
-.ydd .ydd-in{padding:0 0 8px}
-.ydd .ydd-src{display:inline-block;margin-top:6px;font-size:.9em}
-.ydd .ydd-ent{margin-top:16px}
-.ydd .ydd-hd{font-weight:700;margin:0 0 2px}
-.ydd .ydd-title{margin:0 0 4px;font-size:16px;line-height:1.3;color:var(--acc)}
-.ydd .ydd-credit{margin:8px 0 0;font-size:12px;color:var(--mut)}
-.ydd .ydd-credit a{color:var(--acc)}
-.ydd .ydd-hw{font-size:1.1em}
-.ydd .ydd-gl{font-weight:400;opacity:.8}
-.ydd .ydd-oth{margin:16px 0 4px;font-weight:700}
-.ydd .ydd-more{margin-top:8px}`;
-        document.head.appendChild(st)
-    })();
-
     // Spellings to try as the entry's address: as stored, decomposed, with the ligatures spelled out, and with them joined.
     function yddCandidates(word) {
         const w = (word || '').replace(/\(.*?\)/g, '').trim();
@@ -344,7 +324,8 @@ Shared.dictBlock = (() => {
                 throw new Error('offline')
             }
         }
-        if (!entries.length) {   // not in the index (or no index): try the word itself as the address
+        const mayGuess = YDD_GUESS_MODE === 'two-letters' ? word.replace(YDD_MARKS, '').length >= 2 : !rows;
+        if (!entries.length && mayGuess) {   // not in the index (or no index): try the word itself as the address (see YDD_GUESS_MODE at the top)
             for (const cand of yddCandidates(word)) {
                 let e;
                 try {
@@ -482,7 +463,7 @@ Shared.dictBlock = (() => {
         const note = el('p', 'ydd-credit', 'Showing Central, Hasidic, Northeastern, and Southeastern data only.');
         wrap.append(head, body, note);
 
-        // Runs by itself once the word has stood still for a moment (so typing does not fetch on every keystroke).
+        // Runs by itself once the word has stood still for 700 ms (so typing does not fetch on every keystroke).
         async function run() {
             body.innerHTML = '';
             body.append(el('p', 'ydd-msg', 'Checking the dictionary…'));
@@ -506,7 +487,7 @@ Shared.dictBlock = (() => {
         body.append(el('p', 'ydd-msg', 'Checking the dictionary…'));
         setTimeout(() => {
             if (wrap.isConnected) run()   // skip it if the word has already changed and this block was replaced
-        }, 500);
+        }, 700);
         return wrap
     }
 
